@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpeakMate AI</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header class="navbar">
+        <div class="logo">SpeakMate <span>AI</span></div>
+
+        <nav>
+            <a href="#home">Home</a>
+            <a href="#practice">Practice</a>
+            <a href="#progress">Progress</a>
+        </nav>
+
+        <button class="profile-btn" id="profileButton" type="button">Profile</button>
+    </header>
+
+    <main class="main-container" id="home">
+
+        <section class="hero">
+            <p class="tagline">YOUR PERSONAL ENGLISH COACH</p>
+            <h1>Speak English.<br><span>Become Confident.</span></h1>
+            <p class="description">
+                Talk with your AI coach for 5 minutes every day
+                and improve your English communication skills.
+            </p>
+        </section>
+
+        <section class="practice-card" id="practice">
+
+            <div class="card-top">
+                <div>
+                    <p class="session-label">TODAY'S PRACTICE</p>
+                    <h2>Let's have a conversation</h2>
+                </div>
+
+                <div class="timer">
+                    <span>05:00</span>
+                </div>
+            </div>
+
+            <div class="ai-area">
+
+                <div class="ai-avatar">
+                    <div class="avatar-face">
+                        <span></span>
+                        <span></span>
+                    </div>
+                </div>
+
+                <p class="ai-status">AI COACH</p>
+
+                <h3>Tell me about yourself.</h3>
+
+                <p class="ai-message">
+                    Take your time. Speak naturally and confidently.
+                </p>
+
+            </div>
+
+            <div class="mic-area">
+                <button class="mic-button" id="micButton" type="button" aria-label="Start speaking" disabled>
+                    <span>🎙️</span>
+                </button>
+                <p id="micText">Start a practice session first</p>
+                <button class="start-button" id="startButton" type="button">Start 5-Minute Practice</button>
+            </div>
+            <div id="statusMessage" class="status-message" role="status" aria-live="polite">Ready when you are. Start a practice session to begin.</div>
+            <div id="conversation" class="conversation" aria-live="polite" aria-label="Conversation"></div>
+            <div class="text-entry">
+                <textarea id="textInput" rows="2" placeholder="Or type your answer here…" aria-label="Type your answer" disabled></textarea>
+                <button id="sendButton" type="button" disabled>Send</button>
+            </div>
+
+        </section>
+
+        <section class="progress-section" id="progress">
+            <div class="section-heading">
+                <p class="tagline">YOUR LEARNING JOURNEY</p>
+                <h2>Your Progress</h2>
+                <p>See how consistently you are practising and how much you have spoken.</p>
+            </div>
+            <div class="progress-grid">
+                <article class="progress-card"><span>📅</span><p>Total Sessions</p><strong id="totalSessions">0</strong></article>
+                <article class="progress-card"><span>⏱️</span><p>Practice Minutes</p><strong id="totalMinutes">0</strong></article>
+                <article class="progress-card"><span>💬</span><p>Your Responses</p><strong id="totalResponses">0</strong></article>
+                <article class="progress-card"><span>🔥</span><p>Practice Days</p><strong id="practiceDays">0</strong></article>
+            </div>
+            <div class="history-card">
+                <div class="history-heading"><h3>Recent Practice History</h3><button id="clearProgressButton" type="button">Clear history</button></div>
+                <div id="progressHistory" class="progress-history"><p class="empty-history">Your completed sessions will appear here.</p></div>
+            </div>
+        </section>
+
+        <section class="features">
+
+            <div class="feature-card">
+                <div class="feature-icon">🎙️</div>
+                <h3>Speak</h3>
+                <p>Practice real conversations using your microphone.</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">🤖</div>
+                <h3>AI Coach</h3>
+                <p>Get natural responses and personalized guidance.</p>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">📊</div>
+                <h3>Track Progress</h3>
+                <p>Compare your English with yesterday's performance.</p>
+            </div>
+
+        </section>
+
+    </main>
+
+    <div class="modal-backdrop" id="profileModal" hidden>
+        <section class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+            <button class="modal-close" id="closeProfileButton" aria-label="Close profile" type="button">×</button>
+            <p class="tagline">YOUR ACCOUNT</p><h2 id="profileTitle">Your Profile</h2>
+            <label for="profileName">Name</label><input id="profileName" type="text" maxlength="60" placeholder="Enter your name">
+            <label for="profileEmail">Email</label><input id="profileEmail" type="email" maxlength="120" placeholder="Enter your email">
+            <button id="saveProfileButton" class="save-profile" type="button">Save Profile</button>
+            <p id="profileStatus" class="profile-status" role="status"></p>
+        </section>
+    </div>
+
+    <footer>
+        <p>© 2026 SpeakMate AI • Improve your English every day</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
