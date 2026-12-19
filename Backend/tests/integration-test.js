@@ -354,9 +354,23 @@ async function runIntegrationTests() {
     const resUnauthProfile = await makeRequest(server, 'GET', '/api/profile');
     assert(resUnauthProfile.status === 401, 'GET /api/profile without token returns HTTP 401');
 
-    // Health check verification
+    // Health check verification (/health and /api/health)
+    const resRootHealth = await makeRequest(server, 'GET', '/health');
+    assert(
+      resRootHealth.status === 200 &&
+      resRootHealth.body.status === 'ok' &&
+      resRootHealth.body.message === 'SpeakMate-AI backend is running' &&
+      resRootHealth.body.database === 'connected',
+      'GET /health returns HTTP 200 with status ok and live database connected'
+    );
+
     const resHealth = await makeRequest(server, 'GET', '/api/health');
-    assert(resHealth.status === 200 && resHealth.body.status === 'ok', 'GET /api/health returns HTTP 200 status: ok');
+    assert(
+      resHealth.status === 200 &&
+      resHealth.body.status === 'ok' &&
+      resHealth.body.database === 'connected',
+      'GET /api/health returns HTTP 200 status: ok and live database connected'
+    );
 
     // -------------------------------------------------------------------------
     // TEST 15: All static pages and navigation routes load properly

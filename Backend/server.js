@@ -296,24 +296,43 @@ function requireDatabase(req, res, next) {
   next();
 }
 
+function getDatabaseStatus() {
+  switch (mongoose.connection.readyState) {
+    case 1: return 'connected';
+    case 2: return 'connecting';
+    case 3: return 'disconnecting';
+    default: return 'disconnected';
+  }
+}
+
+function buildHealthPayload() {
+  const aiCfg = getAiProviderConfig();
+  return {
+    success: true,
+    status: 'ok',
+    message: 'SpeakMate-AI backend is running',
+    database: getDatabaseStatus(),
+    environment: isProductionEnv() ? 'production' : 'development',
+    aiProvider: aiCfg.provider,
+    aiConfigured: aiCfg.isConfigured,
+    uptime: Math.round(process.uptime()),
+    timestamp: new Date().toISOString()
+  };
+}
+
+function healthHandler(_req, res) {
+  res.status(200).json(buildHealthPayload());
+}
+
+// Health check endpoints (root /health for Render/platform probes and /api/health for API clients)
+app.get('/health', healthHandler);
+
 // =========================================================================
 // API ENDPOINTS
 // =========================================================================
 
 // Health check endpoint
-app.get('/api/health', (_req, res) => {
-  const aiCfg = getAiProviderConfig();
-  res.json({
-    success: true,
-    status: 'ok',
-    environment: isProductionEnv() ? 'production' : 'development',
-    database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
-    aiProvider: aiCfg.provider,
-    aiConfigured: aiCfg.isConfigured,
-    uptime: Math.round(process.uptime()),
-    timestamp: new Date().toISOString()
-  });
-});
+app.get('/api/health', healthHandler);
 
 // Authentication routes
 async function registerHandler(req, res) {
@@ -1145,8 +1164,14 @@ protectedPages.forEach(page => {
   app.get(`/${page}.html`, protectPage, servePage);
 });
 
-// Public Pages
-app.get(['/', '/index.html'], (_req, res) => res.sendFile(path.join(frontendPath, 'index.html')));
+// Public Pages (or clean JSON status when deployed as backend-only without Frontend assets)
+app.get(['/', '/index.html'], (_req, res) => {
+  const indexFile = path.join(frontendPath, 'index.html');
+  if (fs.existsSync(indexFile)) {
+    return res.sendFile(indexFile);
+  }
+  return res.status(200).json(buildHealthPayload());
+});
 app.get(['/login', '/login.html'], (_req, res) => res.sendFile(path.join(frontendPath, 'login.html')));
 app.get(['/signup', '/signup.html'], (_req, res) => res.sendFile(path.join(frontendPath, 'signup.html')));
 
