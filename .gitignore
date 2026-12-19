@@ -1,3 +1,11 @@
-Backend/.env
-Backend/node_modules/
+node_modules/
+.env
+.env.local
+.env.production
+.env.*
+!.env.example
+.vercel
 .DS_Store
+npm-debug.log*
+coverage/
+DataBase/

@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speaking Practice & Dashboard – SpeakMate AI</title>
+    <!-- Mandatory Authentication Guard: redirects unauthenticated users to /login.html -->
+    <script src="/config.js?v=20261218"></script>
+    <script src="/js/api.js?v=20261218"></script>
+    <script src="/auth-guard.js?v=20261218"></script>
+    <link rel="stylesheet" href="style.css?v=20261218">
+    <link rel="stylesheet" href="auth.css">
+</head>
+
+<body>
+
+    <!-- Authenticated Navbar -->
+    <header class="navbar">
+        <a href="/dashboard.html" class="logo">SpeakMate <span>AI</span></a>
+
+        <nav>
+            <a href="/dashboard.html" style="color: #635bff; font-weight: 700;">Dashboard</a>
+            <a href="/practice.html">Practice</a>
+            <a href="/progress.html">Progress</a>
+            <a href="/vocabulary.html">Vocabulary</a>
+            <a href="/profile.html">Profile</a>
+        </nav>
+
+        <div class="user-badge">
+            <div class="user-avatar-circle" id="navUserAvatar">U</div>
+            <span class="user-greeting" id="navUserName">Learner</span>
+            <button type="button" class="logout-nav-btn" onclick="speakmateLogout()">Log Out</button>
+        </div>
+    </header>
+
+    <main class="main-container" id="home">
+
+        <!-- Welcome Banner -->
+        <section class="hero" style="margin-bottom: 30px;">
+            <p class="tagline">AUTHENTICATED LEARNING SESSION</p>
+            <h1>Speak English.<br><span>Become Confident.</span></h1>
+            <p class="description">
+                Talk with your AI coach naturally for as long as you want — from a quick 2-minute check-in to an
+                in-depth 30-minute or 1-hour conversation.
+            </p>
+        </section>
+
+        <!-- Speaking Practice Card -->
+        <section class="practice-card" id="practice">
+
+            <div class="card-top">
+                <div>
+                    <p class="session-label">REAL-TIME CONVERSATION</p>
+                    <h2>Let's have a conversation</h2>
+                </div>
+
+                <div class="session-timer-container">
+                    <div class="timer" id="sessionTimerDisplay" title="Current session practice time">
+                        <span id="timerDisplay">00:00</span>
+                    </div>
+                    <div class="session-time-meta">
+                        <span id="sessionMetaText">Session idle</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ai-area">
+                <div class="ai-avatar">
+                    <div class="avatar-face">
+                        <span></span>
+                        <span></span>
+                    </div>
+                </div>
+
+                <p class="ai-status">AI COACH</p>
+                <h3>Tell me about yourself.</h3>
+                <p class="ai-message">
+                    Take your time. Speak naturally and confidently.
+                </p>
+            </div>
+
+            <div class="mic-area">
+                <button class="mic-button" id="micButton" type="button" aria-label="Microphone active" disabled>
+                    <span>🎙️</span>
+                </button>
+                <p id="micText">Start a practice session first</p>
+                <div id="speechLiveWave" class="speech-live-wave" hidden>
+                    <span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                    <span id="interimTranscriptText" class="interim-text">Listening to your speech…</span>
+                </div>
+                <div class="session-actions">
+                    <button class="start-button" id="startButton" type="button">Start Practice</button>
+                </div>
+            </div>
+
+            <div id="statusMessage" class="status-message" role="status" aria-live="polite">
+                Ready when you are. Start a practice session to begin.
+            </div>
+
+            <div id="conversation" class="conversation" aria-live="polite" aria-label="Conversation"></div>
+
+            <div id="retryBanner" class="retry-banner" hidden>
+                <span id="retryErrorMessage">Message could not be sent. You can retry.</span>
+                <button type="button" id="retryButton" class="retry-btn">Retry Message</button>
+            </div>
+
+            <div class="text-entry">
+                <textarea id="textInput" rows="2" placeholder="Or type your answer here…" aria-label="Type your answer"
+                    disabled></textarea>
+                <button id="sendButton" type="button" disabled>Send</button>
+            </div>
+
+        </section>
+
+        <!-- Progress Overview Section -->
+        <section class="progress-section" id="progress">
+            <div class="section-heading">
+                <p class="tagline">REAL LEARNING ANALYTICS</p>
+                <h2>Daily Progress & Performance</h2>
+                <p>Calculated directly from your authenticated practice sessions in MongoDB. Never simulated or
+                    hardcoded.</p>
+            </div>
+
+            <!-- Top Summary & Streak Metric Cards -->
+            <div class="progress-grid">
+                <article class="progress-card">
+                    <span class="card-icon">🔥</span>
+                    <p>Current Streak</p>
+                    <strong id="currentStreak">0 days</strong>
+                    <small id="streakBadge" class="metric-subtext">Start practicing today</small>
+                </article>
+                <article class="progress-card">
+                    <span class="card-icon">🏆</span>
+                    <p>Longest Streak</p>
+                    <strong id="longestStreak">0 days</strong>
+                    <small class="metric-subtext">All-time record</small>
+                </article>
+                <article class="progress-card">
+                    <span class="card-icon">⏱️</span>
+                    <p>Practice Minutes</p>
+                    <strong id="totalMinutes">0</strong>
+                    <small id="totalSessionsSub" class="metric-subtext">0 completed sessions</small>
+                </article>
+                <article class="progress-card">
+                    <span class="card-icon">⭐</span>
+                    <p>Overall Average</p>
+                    <strong id="averageScoreBadge">—</strong>
+                    <small id="totalPracticeDays" class="metric-subtext">0 active days</small>
+                </article>
+            </div>
+
+            <!-- Daily Performance Comparison -->
+            <div class="history-card comparison-card">
+                <div class="history-heading">
+                    <div>
+                        <h3>Daily Performance Comparison</h3>
+                        <p class="section-subheading">Track your day-over-day and week-over-week performance changes</p>
+                    </div>
+                    <div id="improvementBadge" class="improvement-badge neutral">
+                        Not enough data to calculate improvement yet.
+                    </div>
+                </div>
+                <div class="comparison-grid">
+                    <div class="comparison-item">
+                        <span class="comp-label">Today</span>
+                        <strong id="compTodayScore" class="comp-score">—</strong>
+                        <span id="compTodaySessions" class="comp-detail">0 sessions</span>
+                    </div>
+                    <div class="comparison-item">
+                        <span class="comp-label">Yesterday</span>
+                        <strong id="compYesterdayScore" class="comp-score">—</strong>
+                        <span id="compYesterdaySessions" class="comp-detail">0 sessions</span>
+                    </div>
+                    <div class="comparison-item">
+                        <span class="comp-label">Weekly Average</span>
+                        <strong id="compWeeklyScore" class="comp-score">—</strong>
+                        <span id="compWeeklySessions" class="comp-detail">Last 7 days</span>
+                    </div>
+                    <div class="comparison-item">
+                        <span class="comp-label">Previous Week</span>
+                        <strong id="compPrevWeekScore" class="comp-score">—</strong>
+                        <span id="compPrevWeekSessions" class="comp-detail">Prior 7 days</span>
+                    </div>
+                    <div class="comparison-item">
+                        <span class="comp-label">Monthly Average</span>
+                        <strong id="compMonthlyScore" class="comp-score">—</strong>
+                        <span id="compMonthlySessions" class="comp-detail">Last 30 days</span>
+                    </div>
+                </div>
+                <div id="comparisonMessage" class="comparison-status-note">
+                    Improvement is calculated using actual available database records.
+                </div>
+            </div>
+
+            <!-- Daily Progress Graph (Chart.js) -->
+            <div class="history-card chart-card">
+                <div class="chart-header">
+                    <div>
+                        <h3>Daily Progress Graph</h3>
+                        <p class="section-subheading">Interactive progress across grammar, vocabulary, fluency, and
+                            speaking duration</p>
+                    </div>
+
+                    <!-- Range Filters -->
+                    <div class="filter-controls" role="group" aria-label="Graph date filters">
+                        <button type="button" class="filter-btn active" data-range="7d">Last 7 Days</button>
+                        <button type="button" class="filter-btn" data-range="30d">Last 30 Days</button>
+                        <button type="button" class="filter-btn" data-range="90d">Last 90 Days</button>
+                        <button type="button" class="filter-btn" data-range="180d">Last 6 Months</button>
+                        <button type="button" class="filter-btn" id="customFilterBtn" data-range="custom">Custom Date
+                            Range</button>
+                    </div>
+                </div>
+
+                <!-- Custom Range Drawer -->
+                <div id="customDateRangeBox" class="custom-date-box" hidden>
+                    <label for="filterStartDate">From:</label>
+                    <input type="date" id="filterStartDate">
+                    <label for="filterEndDate">To:</label>
+                    <input type="date" id="filterEndDate">
+                    <button type="button" id="applyCustomDateBtn" class="apply-date-btn">Apply Filter</button>
+                    <button type="button" id="cancelCustomDateBtn" class="cancel-date-btn">Cancel</button>
+                </div>
+
+                <!-- Metric Toggle Tabs -->
+                <div class="metric-tabs" role="tablist">
+                    <button type="button" class="metric-tab active" data-metric="all">All Metrics Overview</button>
+                    <button type="button" class="metric-tab" data-metric="overall">Overall Performance</button>
+                    <button type="button" class="metric-tab" data-metric="grammar">Grammar Improvement</button>
+                    <button type="button" class="metric-tab" data-metric="vocabulary">Vocabulary Improvement</button>
+                    <button type="button" class="metric-tab" data-metric="fluency">Fluency Improvement</button>
+                    <button type="button" class="metric-tab" data-metric="duration">Speaking Duration</button>
+                </div>
+
+                <!-- Graph Canvas & Empty State -->
+                <div class="chart-canvas-wrapper">
+                    <canvas id="progressChart" aria-label="Daily English Progress Graph"></canvas>
+                    <div id="chartEmptyState" class="chart-empty-state" hidden>
+                        <div class="empty-icon">📊</div>
+                        <h4>No practice records for this period</h4>
+                        <p>Complete a speaking practice session to see your real daily score and progress plotted here.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Filter summary stats bar -->
+                <div class="chart-metrics-summary" id="chartMetricsSummary">
+                    <span class="metric-tag">Filtered Days: <strong id="filterTotalDays">7</strong></span>
+                    <span class="metric-tag">Practiced Days: <strong id="filterPracticeDays">0</strong></span>
+                    <span class="metric-tag">Total Duration: <strong id="filterTotalDuration">0m</strong></span>
+                    <span class="metric-tag">Average Score: <strong id="filterAvgScore">—</strong></span>
+                </div>
+            </div>
+
+            <!-- Daily Activity Tracker (GitHub-Style Contribution Calendar) -->
+            <div class="history-card activity-card">
+                <div class="history-heading">
+                    <div>
+                        <h3>Daily Activity Tracker</h3>
+                        <p class="section-subheading">Activity calendar with intensity based on actual daily practice
+                            duration</p>
+                    </div>
+                    <div class="activity-summary-pill">
+                        <span id="calendarSummaryDays">0 days practiced</span> in the past year
+                    </div>
+                </div>
+
+                <div class="calendar-wrapper">
+                    <div class="calendar-month-labels" id="calendarMonthLabels"></div>
+                    <div class="calendar-grid-container">
+                        <div class="calendar-day-labels">
+                            <span>Mon</span>
+                            <span>Wed</span>
+                            <span>Fri</span>
+                        </div>
+                        <div class="calendar-grid" id="activityGrid" role="grid" aria-label="Activity heatmap"></div>
+                    </div>
+                    <div class="calendar-legend">
+                        <span>Less</span>
+                        <span class="legend-cell level-0" title="0 minutes"></span>
+                        <span class="legend-cell level-1" title="1-4 minutes"></span>
+                        <span class="legend-cell level-2" title="5-9 minutes"></span>
+                        <span class="legend-cell level-3" title="10-19 minutes"></span>
+                        <span class="legend-cell level-4" title="20+ minutes"></span>
+                        <span>More</span>
+                    </div>
+                </div>
+                <div id="activityTooltip" class="activity-tooltip" hidden></div>
+            </div>
+
+            <!-- Daily Learning Report -->
+            <div class="history-card report-card">
+                <div class="history-heading">
+                    <div>
+                        <h3>Daily Learning Report</h3>
+                        <p class="section-subheading">Comprehensive daily summary calculated from your real practice
+                            session data</p>
+                    </div>
+                    <div class="report-date-selector">
+                        <label for="reportDatePicker">Report Date:</label>
+                        <input type="date" id="reportDatePicker">
+                        <button type="button" id="todayReportBtn" class="today-btn">Today</button>
+                    </div>
+                </div>
+
+                <div id="reportContent" class="report-content">
+                    <!-- Metrics Summary Grid -->
+                    <div class="report-metrics-grid">
+                        <div class="rep-metric-box">
+                            <span class="rep-label">Total Speaking Time</span>
+                            <strong id="repSpeakingTime" class="rep-val">0m 0s</strong>
+                        </div>
+                        <div class="rep-metric-box">
+                            <span class="rep-label">Completed Sessions</span>
+                            <strong id="repCompletedSessions" class="rep-val">0</strong>
+                        </div>
+                        <div class="rep-metric-box">
+                            <span class="rep-label">Overall Performance</span>
+                            <strong id="repOverallScore" class="rep-val">—</strong>
+                            <small id="repRating" class="rep-tag">No sessions</small>
+                        </div>
+                        <div class="rep-metric-box">
+                            <span class="rep-label">Grammar Score</span>
+                            <strong id="repGrammarScore" class="rep-val">—</strong>
+                        </div>
+                        <div class="rep-metric-box">
+                            <span class="rep-label">Vocabulary Score</span>
+                            <strong id="repVocabScore" class="rep-val">—</strong>
+                        </div>
+                        <div class="rep-metric-box">
+                            <span class="rep-label">Fluency Score</span>
+                            <strong id="repFluencyScore" class="rep-val">—</strong>
+                        </div>
+                        <div class="rep-metric-box">
+                            <span class="rep-label">Communication Score</span>
+                            <strong id="repCommScore" class="rep-val">—</strong>
+                        </div>
+                    </div>
+
+                    <!-- Recommended Practice Topic for Tomorrow -->
+                    <div class="recommended-topic-banner">
+                        <div class="rec-icon">🎯</div>
+                        <div>
+                            <h4>Recommended Practice Topic for Tomorrow</h4>
+                            <p id="repRecommendedTopic">Complete a practice session to receive your personalized focus
+                                topic.</p>
+                        </div>
+                    </div>
+
+                    <!-- Qualitative Insights Grid -->
+                    <div class="report-details-grid">
+                        <div class="report-col">
+                            <h4>Most Common Grammar Mistakes</h4>
+                            <div id="repMistakesList" class="rep-list">
+                                <p class="empty-note">No grammar mistakes recorded for this date.</p>
+                            </div>
+                        </div>
+                        <div class="report-col">
+                            <h4>New Vocabulary Learned</h4>
+                            <div id="repVocabList" class="rep-list">
+                                <p class="empty-note">No new vocabulary recorded for this date.</p>
+                            </div>
+                        </div>
+                        <div class="report-col">
+                            <h4>Areas That Need Improvement</h4>
+                            <div id="repImprovementsList" class="rep-list">
+                                <p class="empty-note">No practice feedback available for this date.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Practice History -->
+            <div class="history-card">
+                <div class="history-heading">
+                    <div>
+                        <h3>Recent Practice History</h3>
+                        <p class="section-subheading">Your recorded speaking practice sessions from MongoDB</p>
+                    </div>
+                    <button id="clearProgressButton" type="button">Clear history</button>
+                </div>
+                <div id="progressHistory" class="progress-history">
+                    <p class="empty-history">Your completed sessions will appear here.</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>© 2026 SpeakMate AI • Improve your English every day</p>
+    </footer>
+
+    <script src="chart.umd.js"></script>
+    <script src="script.js?v=20261218"></script>
+</body>
+
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Practice – SpeakMate AI</title>
+    <!-- Mandatory Authentication Guard: redirects unauthenticated users to /login.html -->
+    <script src="/config.js?v=20261218"></script>
+    <script src="/js/api.js?v=20261218"></script>
+    <script src="/auth-guard.js?v=20261218"></script>
+    <link rel="stylesheet" href="style.css?v=20261218">
+    <link rel="stylesheet" href="auth.css">
+</head>
+<body>
+
+    <!-- Authenticated Navbar -->
+    <header class="navbar">
+        <a href="/dashboard.html" class="logo">SpeakMate <span>AI</span></a>
+
+        <nav>
+            <a href="/dashboard.html">Dashboard</a>
+            <a href="/practice.html" style="color: #635bff; font-weight: 700;">Practice</a>
+            <a href="/progress.html">Progress</a>
+            <a href="/vocabulary.html">Vocabulary</a>
+            <a href="/profile.html">Profile</a>
+        </nav>
+
+        <div class="user-badge">
+            <div class="user-avatar-circle" id="navUserAvatar">U</div>
+            <span class="user-greeting" id="navUserName">Learner</span>
+            <button type="button" class="logout-nav-btn" onclick="speakmateLogout()">Log Out</button>
+        </div>
+    </header>
+
+    <main class="main-container" id="home">
+
+        <section class="practice-card" id="practice" style="margin-top: 10px;">
+
+            <div class="card-top practice-top">
+                <div>
+                    <p class="session-label">REAL-TIME CONVERSATION</p>
+                    <h2 id="practiceTitle">AI Speaking Practice</h2>
+                    <p class="practice-subtext">Choose a mode and duration, then start speaking naturally.</p>
+                </div>
+
+                <div class="session-timer-container">
+                    <div class="timer" id="sessionTimerDisplay" title="Current session practice time">
+                        <span id="timerDisplay">00:00</span>
+                    </div>
+                    <div class="session-time-meta">
+                        <span id="sessionMetaText">Session idle</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="practice-controls">
+                <div class="control-group">
+                    <label for="conversationMode">Conversation mode</label>
+                    <select id="conversationMode">
+                        <option value="daily">Daily Conversation</option>
+                        <option value="interview">Interview Practice</option>
+                        <option value="college">College Discussion</option>
+                        <option value="job">Job Interview</option>
+                        <option value="travel">Travel English</option>
+                        <option value="gk">General Knowledge Discussion</option>
+                        <option value="free" selected>Free Conversation</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="sessionDuration">Session duration</label>
+                    <select id="sessionDuration">
+                        <option value="5">5 minutes</option>
+                        <option value="10" selected>10 minutes</option>
+                        <option value="15">15 minutes</option>
+                        <option value="0">Unlimited</option>
+                    </select>
+                </div>
+                <div class="control-group control-group-status">
+                    <label>Live status</label>
+                    <div class="live-indicators">
+                        <span id="userSpeakingIndicator" class="indicator-dot">User: idle</span>
+                        <span id="aiSpeakingIndicator" class="indicator-dot">AI: idle</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ai-area">
+                <div class="ai-avatar">
+                    <div class="avatar-face">
+                        <span></span>
+                        <span></span>
+                    </div>
+                </div>
+
+                <p class="ai-status">AI COACH</p>
+                <h3>Tell me about yourself.</h3>
+                <p class="ai-message">
+                    Take your time. Speak naturally and confidently.
+                </p>
+            </div>
+
+            <div class="mic-area">
+                <button class="mic-button" id="micButton" type="button" aria-label="Microphone active" disabled>
+                    <span>🎙️</span>
+                </button>
+                <p id="micText">Start a practice session first</p>
+                <div id="speechLiveWave" class="speech-live-wave" hidden>
+                    <span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span>
+                    <span id="interimTranscriptText" class="interim-text">Listening to your speech…</span>
+                </div>
+                <div class="session-actions">
+                    <button class="start-button" id="startButton" type="button">Start Practice</button>
+                    <button class="secondary-action-btn" id="pauseButton" type="button" disabled>Pause</button>
+                    <button class="secondary-action-btn danger" id="stopButton" type="button" disabled>Stop</button>
+                </div>
+            </div>
+
+            <div id="statusMessage" class="status-message" role="status" aria-live="polite">
+                Ready when you are. Start a practice session to begin.
+            </div>
+
+            <div id="conversation" class="conversation" aria-live="polite" aria-label="Conversation"></div>
+
+            <div id="retryBanner" class="retry-banner" hidden>
+                <span id="retryErrorMessage">Message could not be sent. You can retry.</span>
+                <button type="button" id="retryButton" class="retry-btn">Retry Message</button>
+            </div>
+
+            <div class="text-entry">
+                <textarea id="textInput" rows="2" placeholder="Or type your answer here…" aria-label="Type your answer" disabled></textarea>
+                <button id="sendButton" type="button" disabled>Send</button>
+            </div>
+
+        </section>
+
+        <!-- Hidden canvas container so script.js Chart.js initialization runs without error -->
+        <div style="display: none;">
+            <canvas id="progressChart"></canvas>
+            <div id="activityGrid"></div>
+            <div id="calendarMonthLabels"></div>
+            <div id="currentStreak"></div>
+            <div id="longestStreak"></div>
+            <div id="totalMinutes"></div>
+            <div id="averageScoreBadge"></div>
+            <div id="compTodayScore"></div>
+            <div id="compYesterdayScore"></div>
+            <div id="compWeeklyScore"></div>
+            <div id="compPrevWeekScore"></div>
+            <div id="compMonthlyScore"></div>
+            <div id="improvementBadge"></div>
+            <div id="reportDatePicker"></div>
+            <div id="progressHistory"></div>
+        </div>
+
+    </main>
+
+    <footer>
+        <p>© 2026 SpeakMate AI • Improve your English every day</p>
+    </footer>
+
+    <script src="chart.umd.js"></script>
+    <script src="script.js?v=20261218"></script>
+</body>
+</html>

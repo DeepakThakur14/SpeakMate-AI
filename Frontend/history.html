@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Practice History – SpeakMate AI</title>
+  <script src="/config.js?v=20261218"></script>
+  <script src="/js/api.js?v=20261218"></script>
+  <script src="/auth-guard.js?v=20261218"></script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="auth.css">
+</head>
+<body>
+  <header class="navbar">
+    <a href="/dashboard.html" class="logo">SpeakMate <span>AI</span></a>
+    <nav>
+      <a href="/dashboard.html">Dashboard</a>
+      <a href="/practice.html">Practice</a>
+      <a href="/progress.html">Progress</a>
+      <a href="/vocabulary.html">Vocabulary</a>
+      <a href="/profile.html">Profile</a>
+    </nav>
+    <div class="user-badge">
+      <div class="user-avatar-circle" id="navUserAvatar">U</div>
+      <span class="user-greeting" id="navUserName">Learner</span>
+      <button type="button" class="logout-nav-btn" onclick="speakmateLogout()">Log Out</button>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <section class="hero" style="margin-bottom: 24px;">
+      <p class="tagline">PRACTICE HISTORY</p>
+      <h1>Your <span>Session History</span></h1>
+      <p class="description">Review past conversations, scores, and feedback saved from your real practice sessions.</p>
+    </section>
+
+    <section class="progress-section">
+      <div class="section-heading">
+        <h2>Recent Sessions</h2>
+        <p id="historyStatus">Loading your practice history...</p>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </main>
+
+  <style>
+    .history-list{display:grid;gap:14px;margin-top:16px}
+    .history-item{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px}
+    .history-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+    .history-title{font-weight:700;color:#0f172a;margin-bottom:4px}
+    .history-meta{color:#64748b;font-size:13px}
+    .history-scores{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .score-pill{background:#f1f5f9;color:#334155;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:600}
+    .history-feedback{margin-top:10px;color:#475569;font-size:14px;line-height:1.6}
+    .history-mistakes{margin-top:10px;font-size:13px;color:#475569}
+    .history-mistakes li{margin:6px 0}
+  </style>
+
+  <script>
+    (async function(){
+      const $ = (id)=>document.getElementById(id);
+      const status = $('historyStatus');
+      const list = $('historyList');
+      const esc = (s)=>String(s??'').replace(/[&<>"]/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+      try {
+        const data = await window.SpeakMateAPI.get('/sessions');
+        const sessions = (data && data.sessions) || [];
+        if (!sessions.length) { status.textContent = 'No sessions yet. Start a practice session to build your history.'; return; }
+        status.textContent = `Showing ${sessions.length} recent session${sessions.length===1?'':'s'}.`;
+        list.innerHTML = sessions.map(s => {
+          const dt = s.startTime ? new Date(s.startTime).toLocaleString() : '';
+          const mins = Math.max(1, Math.round((s.durationSeconds||0)/60));
+          const scores = [
+            ['Overall', s.overallScore], ['Grammar', s.grammarScore], ['Vocabulary', s.vocabularyScore],
+            ['Fluency', s.fluencyScore], ['Pronunciation', s.pronunciationScore]
+          ].filter(([,v])=>v!=null);
+          const mistakes = Array.isArray(s.mistakes) ? s.mistakes.slice(0,3) : [];
+          return `<article class="history-item">
+            <div class="history-top">
+              <div>
+                <div class="history-title">${esc(s.mode || 'Practice')} session</div>
+                <div class="history-meta">${esc(dt)} · ${mins} min · ${esc(s.completed ? 'Completed' : 'Incomplete')}</div>
+              </div>
+            </div>
+            <div class="history-scores">${scores.map(([k,v])=>`<span class="score-pill">${k}: ${Math.round(v)}</span>`).join('') || '<span class="score-pill">No scores</span>'}</div>
+            ${s.feedback ? `<div class="history-feedback"><strong>Feedback:</strong> ${esc(s.feedback)}</div>` : ''}
+            ${mistakes.length ? `<div class="history-mistakes"><strong>Corrections:</strong><ul>${mistakes.map(m=>`<li><em>${esc(m.original||'')}</em> → <strong>${esc(m.correction||'')}</strong>${m.explanation?` — ${esc(m.explanation)}`:''}</li>`).join('')}</ul></div>` : ''}
+          </article>`;
+        }).join('');
+      } catch (e) {
+        status.textContent = 'Could not load history: ' + (e.message || 'Unknown error');
+      }
+    })();
+  </script>
+</body>
+</html>

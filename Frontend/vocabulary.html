@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vocabulary Bank – SpeakMate AI</title>
+    <!-- Mandatory Authentication Guard -->
+    <script src="/config.js?v=20261218"></script>
+    <script src="/js/api.js?v=20261218"></script>
+    <script src="/auth-guard.js?v=20261218"></script>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="auth.css">
+    <style>
+        .vocab-actions-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+        .add-word-btn {
+            background: #635bff;
+            color: #ffffff;
+            border: none;
+            padding: 12px 22px;
+            border-radius: 12px;
+            font-size: 14.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.2s;
+        }
+        .add-word-btn:hover {
+            background: #5046e5;
+        }
+        .vocab-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+        .vocab-card-actions {
+            display: flex;
+            gap: 6px;
+        }
+        .card-action-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 13px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            transition: background 0.15s;
+        }
+        .card-action-btn.edit {
+            color: #635bff;
+            background: #f5f3ff;
+        }
+        .card-action-btn.edit:hover {
+            background: #ede9fe;
+        }
+        .card-action-btn.del {
+            color: #ef4444;
+            background: #fef2f2;
+        }
+        .card-action-btn.del:hover {
+            background: #fee2e2;
+        }
+        .diff-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            text-transform: uppercase;
+        }
+        .diff-easy { background: #ecfdf5; color: #059669; }
+        .diff-medium { background: #eff6ff; color: #2563eb; }
+        .diff-hard { background: #fef2f2; color: #dc2626; }
+    </style>
+</head>
+<body>
+
+    <!-- Authenticated Navbar -->
+    <header class="navbar">
+        <a href="/dashboard.html" class="logo">SpeakMate <span>AI</span></a>
+
+        <nav>
+            <a href="/dashboard.html">Dashboard</a>
+            <a href="/practice.html">Practice</a>
+            <a href="/progress.html">Progress</a>
+            <a href="/vocabulary.html" style="color: #635bff; font-weight: 700;">Vocabulary</a>
+            <a href="/profile.html">Profile</a>
+        </nav>
+
+        <div class="user-badge">
+            <div class="user-avatar-circle" id="navUserAvatar">U</div>
+            <span class="user-greeting" id="navUserName">Learner</span>
+            <button type="button" class="logout-nav-btn" onclick="speakmateLogout()">Log Out</button>
+        </div>
+    </header>
+
+    <main class="page-container">
+        <div class="page-header-box">
+            <p class="tagline">YOUR PERSONAL WORD BANK</p>
+            <h1 style="font-size: 32px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">Vocabulary Builder</h1>
+            <p style="color: #64748b; font-size: 15px;">Words and expressions captured from your AI speaking practice sessions or added manually.</p>
+        </div>
+
+        <div id="vocabAlert" class="auth-alert" hidden></div>
+
+        <!-- Vocab Summary Stats -->
+        <div class="progress-grid" style="margin-bottom: 28px;">
+            <article class="progress-card">
+                <span class="card-icon">📖</span>
+                <p>Total Words</p>
+                <strong id="vocabTotalCount">0</strong>
+                <small class="metric-subtext">In your personal bank</small>
+            </article>
+            <article class="progress-card">
+                <span class="card-icon">🔥</span>
+                <p>Most Practiced</p>
+                <strong id="vocabTopWord">—</strong>
+                <small class="metric-subtext">Frequently reinforced</small>
+            </article>
+            <article class="progress-card">
+                <span class="card-icon">💡</span>
+                <p>Visible Words</p>
+                <strong id="vocabVisibleCount">0</strong>
+                <small class="metric-subtext">Matching search</small>
+            </article>
+        </div>
+
+        <!-- Search Bar and Add Button -->
+        <div class="vocab-actions-row">
+            <input type="text" id="vocabSearchInput" class="vocab-search-input" style="flex: 1; max-width: 600px;" placeholder="Search words, meanings, or contexts…">
+            <button type="button" id="openAddWordModalBtn" class="add-word-btn">
+                <span>+</span> Add New Word
+            </button>
+        </div>
+
+        <!-- Vocabulary Cards Grid -->
+        <div id="vocabGrid" class="vocab-cards-grid">
+            <div id="vocabLoading" style="grid-column: 1 / -1; text-align: center; padding: 40px; color: #64748b;">
+                Loading your vocabulary bank…
+            </div>
+        </div>
+
+        <div id="vocabEmpty" class="chart-empty-state" style="margin-top: 20px;" hidden>
+            <div class="empty-icon">📚</div>
+            <h4>Your vocabulary bank is empty</h4>
+            <p>Start a speaking session to automatically learn words, or click "Add New Word" above.</p>
+            <div style="margin-top: 14px;">
+                <a href="/practice.html" class="hero-btn-primary" style="display: inline-flex; font-size: 14px; padding: 10px 20px;">Start Practice Session →</a>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal for Adding / Editing Vocabulary Word -->
+    <div id="wordModal" class="modal-backdrop" hidden>
+        <div class="profile-modal" style="max-width: 500px;">
+            <button type="button" class="modal-close" id="closeWordModal">×</button>
+            <p class="tagline" id="modalTagline">VOCABULARY</p>
+            <h2 id="modalTitle">Add New Word</h2>
+            <form id="wordForm" class="auth-form" style="margin-top: 18px;" novalidate>
+                <input type="hidden" id="wordId">
+                <div class="form-group">
+                    <label for="wordInput">Word or Idiom</label>
+                    <input type="text" id="wordInput" required placeholder="e.g. Eloquent" maxlength="100">
+                </div>
+                <div class="form-group">
+                    <label for="meaningInput">Meaning or Definition</label>
+                    <input type="text" id="meaningInput" placeholder="e.g. Fluent or persuasive in speaking" maxlength="500">
+                </div>
+                <div class="form-group">
+                    <label for="contextInput">Example / Context</label>
+                    <input type="text" id="contextInput" placeholder="e.g. She gave an eloquent presentation." maxlength="1000">
+                </div>
+                <div class="form-group">
+                    <label for="diffSelect">Difficulty Level</label>
+                    <select id="diffSelect" style="padding: 12px; border: 1px solid var(--border-color); border-radius: 10px; font-size: 14.5px;">
+                        <option value="Easy">Easy</option>
+                        <option value="Medium" selected>Medium</option>
+                        <option value="Hard">Hard</option>
+                    </select>
+                </div>
+                <button type="submit" id="saveWordBtn" class="auth-submit-btn" style="margin-top: 10px;">
+                    Save Word to Bank
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <footer>
+        <p>© 2026 SpeakMate AI • Improve your English every day</p>
+    </footer>
+
+    <script>
+    (function() {
+        'use strict';
+        let allVocab = [];
+
+        const alertBox = document.getElementById('vocabAlert');
+        function showAlert(msg, isError = true) {
+            alertBox.textContent = msg;
+            alertBox.className = 'auth-alert ' + (isError ? 'error' : 'success');
+            alertBox.hidden = false;
+            setTimeout(() => { alertBox.hidden = true; }, 4000);
+        }
+
+        async function loadVocabulary() {
+            try {
+                const data = await window.SpeakMateAPI.getVocabulary();
+                allVocab = data.vocabulary || [];
+                renderVocab(allVocab);
+            } catch (err) {
+                console.error('Error:', err);
+                document.getElementById('vocabLoading').textContent = 'Could not load vocabulary.';
+            }
+        }
+
+        function renderVocab(list) {
+            const grid = document.getElementById('vocabGrid');
+            const empty = document.getElementById('vocabEmpty');
+            const totalEl = document.getElementById('vocabTotalCount');
+            const visibleEl = document.getElementById('vocabVisibleCount');
+            const topWordEl = document.getElementById('vocabTopWord');
+
+            totalEl.textContent = allVocab.length;
+            visibleEl.textContent = list.length;
+            topWordEl.textContent = allVocab.length > 0 ? allVocab[0].word : '—';
+
+            grid.innerHTML = '';
+            if (!list.length) {
+                empty.hidden = false;
+                return;
+            }
+            empty.hidden = true;
+
+            list.forEach(v => {
+                const card = document.createElement('div');
+                card.className = 'vocab-item-card';
+
+                const header = document.createElement('div');
+                header.className = 'vocab-card-header';
+
+                const titleGroup = document.createElement('div');
+                const title = document.createElement('h3');
+                title.className = 'vocab-word-title';
+                title.textContent = v.word;
+
+                const diffBadge = document.createElement('span');
+                const diff = (v.difficulty || 'Medium').toLowerCase();
+                diffBadge.className = `diff-badge diff-${diff}`;
+                diffBadge.textContent = v.difficulty || 'Medium';
+
+                titleGroup.append(title, diffBadge);
+
+                const actions = document.createElement('div');
+                actions.className = 'vocab-card-actions';
+
+                const editBtn = document.createElement('button');
+                editBtn.className = 'card-action-btn edit';
+                editBtn.title = 'Edit Word';
+                editBtn.textContent = '✏️ Edit';
+                editBtn.addEventListener('click', () => openEditModal(v));
+
+                const delBtn = document.createElement('button');
+                delBtn.className = 'card-action-btn del';
+                delBtn.title = 'Delete Word';
+                delBtn.textContent = '🗑️';
+                delBtn.addEventListener('click', () => deleteWord(v._id || v.word));
+
+                actions.append(editBtn, delBtn);
+                header.append(titleGroup, actions);
+
+                const meaning = document.createElement('p');
+                meaning.className = 'vocab-meaning-text';
+                meaning.textContent = v.meaning || 'Learned during practice';
+
+                const context = document.createElement('div');
+                context.className = 'vocab-context-text';
+                context.textContent = `"${v.context || 'Used in conversation'}"`;
+
+                const meta = document.createElement('div');
+                meta.className = 'vocab-meta-row';
+                const countSpan = document.createElement('span');
+                countSpan.textContent = `Practiced ${v.practiceCount || 1} time${v.practiceCount > 1 ? 's' : ''}`;
+                const dateSpan = document.createElement('span');
+                dateSpan.textContent = v.lastPracticed ? new Date(v.lastPracticed).toLocaleDateString() : '';
+
+                meta.append(countSpan, dateSpan);
+                card.append(header, meaning, context, meta);
+                grid.append(card);
+            });
+        }
+
+        // Modal Controls
+        const modal = document.getElementById('wordModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const wordIdInput = document.getElementById('wordId');
+        const wordInput = document.getElementById('wordInput');
+        const meaningInput = document.getElementById('meaningInput');
+        const contextInput = document.getElementById('contextInput');
+        const diffSelect = document.getElementById('diffSelect');
+
+        function openAddModal() {
+            modalTitle.textContent = 'Add New Word';
+            wordIdInput.value = '';
+            wordInput.value = '';
+            wordInput.disabled = false;
+            meaningInput.value = '';
+            contextInput.value = '';
+            diffSelect.value = 'Medium';
+            modal.hidden = false;
+        }
+
+        function openEditModal(wordDoc) {
+            modalTitle.textContent = `Edit "${wordDoc.word}"`;
+            wordIdInput.value = wordDoc._id || wordDoc.word;
+            wordInput.value = wordDoc.word;
+            wordInput.disabled = true;
+            meaningInput.value = wordDoc.meaning || '';
+            contextInput.value = wordDoc.context || '';
+            diffSelect.value = wordDoc.difficulty || 'Medium';
+            modal.hidden = false;
+        }
+
+        document.getElementById('openAddWordModalBtn').addEventListener('click', openAddModal);
+        document.getElementById('closeWordModal').addEventListener('click', () => { modal.hidden = true; });
+
+        document.getElementById('wordForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const id = wordIdInput.value;
+            const word = wordInput.value.trim();
+            const meaning = meaningInput.value.trim();
+            const context = contextInput.value.trim();
+            const difficulty = diffSelect.value;
+
+            if (!word) {
+                alert('Please enter a word or idiom.');
+                return;
+            }
+
+            try {
+                if (id) {
+                    await window.SpeakMateAPI.updateVocabulary(id, { meaning, context, difficulty });
+                    showAlert('Word updated successfully!', false);
+                } else {
+                    await window.SpeakMateAPI.addVocabulary({ word, meaning, context, difficulty });
+                    showAlert('Word added to vocabulary bank!', false);
+                }
+                modal.hidden = true;
+                await loadVocabulary();
+            } catch (err) {
+                alert(err.message || 'Operation failed');
+            }
+        });
+
+        async function deleteWord(id) {
+            if (!confirm('Are you sure you want to remove this word from your vocabulary bank?')) return;
+            try {
+                await window.SpeakMateAPI.deleteVocabulary(id);
+                showAlert('Word deleted.', false);
+                await loadVocabulary();
+            } catch (err) {
+                showAlert(err.message);
+            }
+        }
+
+        document.getElementById('vocabSearchInput').addEventListener('input', e => {
+            const query = e.target.value.toLowerCase().trim();
+            if (!query) {
+                renderVocab(allVocab);
+                return;
+            }
+            const filtered = allVocab.filter(v =>
+                (v.word && v.word.toLowerCase().includes(query)) ||
+                (v.meaning && v.meaning.toLowerCase().includes(query)) ||
+                (v.context && v.context.toLowerCase().includes(query))
+            );
+            renderVocab(filtered);
+        });
+
+        loadVocabulary();
+    })();
+    </script>
+</body>
+</html>

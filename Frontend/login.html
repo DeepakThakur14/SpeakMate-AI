@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login – SpeakMate AI</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="auth.css">
+    <script src="/config.js?v=20261218"></script>
+    <script src="/js/api.js?v=20261218"></script>
+</head>
+<body class="auth-page">
+
+    <header class="navbar">
+        <a href="/" class="logo">SpeakMate <span>AI</span></a>
+        <nav>
+            <a href="/">Home</a>
+            <a href="/#features">Features</a>
+            <a href="/#how-it-works">How It Works</a>
+        </nav>
+        <div class="account-actions">
+            <a href="/signup.html" class="cta-signup-btn">Sign Up Free</a>
+        </div>
+    </header>
+
+    <main class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <span class="auth-tag">YOUR ENGLISH COACH</span>
+                <h1>Welcome Back</h1>
+                <p>Log in to access your AI speaking sessions, daily analytics, and vocabulary bank.</p>
+            </div>
+
+            <div id="authAlert" class="auth-alert" hidden></div>
+
+            <form id="loginForm" class="auth-form" novalidate>
+                <div class="form-group">
+                    <label for="loginEmail">Email Address</label>
+                    <input type="email" id="loginEmail" required placeholder="you@example.com" autocomplete="email">
+                </div>
+
+                <div class="form-group">
+                    <div class="label-row">
+                        <label for="loginPassword">Password</label>
+                        <button type="button" id="forgotPasswordBtn" class="link-btn">Forgot password?</button>
+                    </div>
+                    <input type="password" id="loginPassword" required minlength="8" placeholder="••••••••" autocomplete="current-password">
+                </div>
+
+                <div class="form-row-check">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="rememberMe" checked>
+                        <span>Remember me on this device</span>
+                    </label>
+                </div>
+
+                <button type="submit" id="loginSubmitBtn" class="auth-submit-btn">
+                    <span>Login to Your Dashboard</span>
+                </button>
+            </form>
+
+            <div class="auth-footer">
+                <p>Don't have an account yet? <a href="/signup.html" class="highlight-link">Create a free account</a></p>
+                <p class="secondary-link"><a href="/">← Back to Home</a></p>
+            </div>
+        </div>
+    </main>
+
+    <div id="forgotModal" class="modal-backdrop" hidden>
+        <div class="profile-modal">
+            <button type="button" class="modal-close" id="closeForgotModal">×</button>
+            <p class="tagline">PASSWORD RECOVERY</p>
+            <h2>Reset Password</h2>
+            <p style="font-size: 14px; color: #64748b; line-height: 1.5; margin: 10px 0 16px;">
+                Enter your email address and we will provide you with password reset instructions.
+            </p>
+            <input type="email" id="recoveryEmail" placeholder="you@example.com" style="width: 100%; padding: 12px; border: 1px solid #d9deea; border-radius: 10px;">
+            <button type="button" id="sendRecoveryBtn" class="save-profile" style="margin-top: 16px;">Generate Reset Link</button>
+            <p id="recoveryStatus" class="profile-status"></p>
+            <div id="recoveryLinkBox" style="margin-top:10px;"></div>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        const TOKEN_KEY = 'speakmate_token_v2';
+        const params = new URLSearchParams(window.location.search);
+        const redirectUrl = params.get('redirect') || '/dashboard.html';
+
+        // Check if user is already logged in
+        const existingToken = window.SpeakMateAPI ? window.SpeakMateAPI.getToken() : localStorage.getItem(TOKEN_KEY);
+        if (existingToken && window.SpeakMateAPI) {
+            window.SpeakMateAPI.getMe()
+                .then(d => {
+                    if (d.success) window.location.replace(redirectUrl);
+                })
+                .catch(() => {});
+        }
+
+        const alertBox = document.getElementById('authAlert');
+        function showAlert(msg, isError = true) {
+            alertBox.textContent = msg;
+            alertBox.className = 'auth-alert ' + (isError ? 'error' : 'success');
+            alertBox.hidden = false;
+        }
+
+        if (params.get('expired')) {
+            showAlert('Your session expired. Please log in again to continue.');
+        } else if (params.get('logged_out')) {
+            showAlert('You have been successfully logged out.', false);
+        } else if (params.get('registered')) {
+            showAlert('Account created successfully! Please log in with your credentials.', false);
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value.trim();
+            const password = document.getElementById('loginPassword').value;
+            const btn = document.getElementById('loginSubmitBtn');
+
+            if (!email || !password) {
+                showAlert('Please enter both your email address and password.');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Logging in…';
+
+            try {
+                const data = await window.SpeakMateAPI.login({ email, password });
+
+                if (!data.success) {
+                    throw new Error(data.message || 'Incorrect email or password.');
+                }
+
+                showAlert('Login successful! Redirecting to dashboard…', false);
+                setTimeout(() => {
+                    window.location.replace(redirectUrl);
+                }, 350);
+            } catch (err) {
+                showAlert(err.message || 'Incorrect email or password.', true);
+                btn.disabled = false;
+                btn.textContent = 'Login to Your Dashboard';
+            }
+        });
+
+        // Forgot password modal (real token-based reset)
+        const modal = document.getElementById('forgotModal');
+        document.getElementById('forgotPasswordBtn').addEventListener('click', () => {
+            modal.hidden = false;
+            document.getElementById('recoveryStatus').textContent = '';
+            const linkBox = document.getElementById('recoveryLinkBox');
+            if (linkBox) linkBox.innerHTML = '';
+        });
+        document.getElementById('closeForgotModal').addEventListener('click', () => modal.hidden = true);
+        modal.addEventListener('click', e => { if (e.target === modal) modal.hidden = true; });
+
+        document.getElementById('sendRecoveryBtn').addEventListener('click', async () => {
+            const email = document.getElementById('recoveryEmail').value.trim();
+            const status = document.getElementById('recoveryStatus');
+            const linkBox = document.getElementById('recoveryLinkBox');
+            if (!email) { status.textContent = 'Please enter your email.'; return; }
+            status.textContent = 'Generating reset link...';
+            if (linkBox) linkBox.innerHTML = '';
+            try {
+                const data = await window.SpeakMateAPI.forgotPassword(email);
+                status.textContent = data.message || 'If an account exists, reset instructions are available.';
+                if (data.resetLink && linkBox) {
+                    const a = document.createElement('a');
+                    a.href = data.resetLink;
+                    a.textContent = 'Open password reset page';
+                    a.style.color = '#635bff';
+                    a.style.fontWeight = '600';
+                    a.style.wordBreak = 'break-all';
+                    const note = document.createElement('p');
+                    note.style.marginTop = '8px';
+                    note.style.fontSize = '12px';
+                    note.style.color = '#64748b';
+                    note.textContent = data.devNote || 'Use this link to reset your password. It expires in 30 minutes.';
+                    linkBox.appendChild(a);
+                    linkBox.appendChild(note);
+                }
+            } catch (err) {
+                status.textContent = err.message || 'Could not process request.';
+            }
+        });
+    })();
+    </script>
+</body>
+</html>

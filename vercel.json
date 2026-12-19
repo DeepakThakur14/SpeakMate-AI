@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node scripts/generate-frontend-config.js",
+  "outputDirectory": "Frontend",
+  "cleanUrls": false,
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/login", "destination": "/login.html" },
+    { "source": "/signup", "destination": "/signup.html" },
+    { "source": "/dashboard", "destination": "/dashboard.html" },
+    { "source": "/practice", "destination": "/practice.html" },
+    { "source": "/progress", "destination": "/progress.html" },
+    { "source": "/vocabulary", "destination": "/vocabulary.html" },
+    { "source": "/profile", "destination": "/profile.html" },
+    { "source": "/history", "destination": "/history.html" },
+    { "source": "/conversation", "destination": "/conversation.html" },
+    { "source": "/analysis", "destination": "/analysis.html" },
+    { "source": "/reset-password", "destination": "/reset-password.html" }
+  ]
+}

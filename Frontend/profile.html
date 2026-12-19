@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Profile & Settings – SpeakMate AI</title>
+    <!-- Mandatory Authentication Guard -->
+    <script src="/config.js?v=20261218"></script>
+    <script src="/js/api.js?v=20261218"></script>
+    <script src="/auth-guard.js?v=20261218"></script>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="auth.css">
+</head>
+<body>
+
+    <!-- Authenticated Navbar -->
+    <header class="navbar">
+        <a href="/dashboard.html" class="logo">SpeakMate <span>AI</span></a>
+
+        <nav>
+            <a href="/dashboard.html">Dashboard</a>
+            <a href="/practice.html">Practice</a>
+            <a href="/progress.html">Progress</a>
+            <a href="/vocabulary.html">Vocabulary</a>
+            <a href="/profile.html" style="color: #635bff; font-weight: 700;">Profile</a>
+        </nav>
+
+        <div class="user-badge">
+            <div class="user-avatar-circle" id="navUserAvatar">U</div>
+            <span class="user-greeting" id="navUserName">Learner</span>
+            <button type="button" class="logout-nav-btn" onclick="speakmateLogout()">Log Out</button>
+        </div>
+    </header>
+
+    <main class="page-container">
+        <div class="page-header-box">
+            <p class="tagline">ACCOUNT & LEARNING OVERVIEW</p>
+            <h1 style="font-size: 32px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">User Profile</h1>
+            <p style="color: #64748b; font-size: 15px;">Manage your account information and inspect your all-time speaking statistics.</p>
+        </div>
+
+        <div id="profileAlert" class="auth-alert" hidden></div>
+
+        <!-- User Identity Card -->
+        <div class="history-card" style="padding: 32px; margin-bottom: 28px;">
+            <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap;">
+                <div class="user-avatar-circle" id="profileBigAvatar" style="width: 68px; height: 68px; font-size: 26px;">
+                    U
+                </div>
+                <div>
+                    <h2 id="profileDisplayName" style="font-size: 24px; font-weight: 800; color: #0f172a; margin-bottom: 4px;">Loading…</h2>
+                    <p id="profileDisplayEmail" style="color: #64748b; font-size: 14.5px;">you@example.com</p>
+                    <p id="profileMemberSince" style="color: #94a3b8; font-size: 12.5px; margin-top: 4px;">Member since —</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- All-Time Practice Stats Grid -->
+        <div class="section-heading" style="margin-bottom: 16px;">
+            <p class="tagline">LEARNING STATISTICS</p>
+            <h2>All-Time Performance</h2>
+        </div>
+
+        <div class="progress-grid" style="margin-bottom: 32px;">
+            <article class="progress-card">
+                <span class="card-icon">⏱️</span>
+                <p>Total Practice Time</p>
+                <strong id="profTotalTime">0m</strong>
+                <small class="metric-subtext">Recorded minutes</small>
+            </article>
+            <article class="progress-card">
+                <span class="card-icon">🎯</span>
+                <p>Completed Sessions</p>
+                <strong id="profCompletedSessions">0</strong>
+                <small class="metric-subtext">Speaking conversations</small>
+            </article>
+            <article class="progress-card">
+                <span class="card-icon">🔥</span>
+                <p>Current Streak</p>
+                <strong id="profCurrentStreak">0 days</strong>
+                <small class="metric-subtext">Consecutive active days</small>
+            </article>
+            <article class="progress-card">
+                <span class="card-icon">🏆</span>
+                <p>Longest Streak</p>
+                <strong id="profLongestStreak">0 days</strong>
+                <small class="metric-subtext">Personal best</small>
+            </article>
+            <article class="progress-card">
+                <span class="card-icon">⭐</span>
+                <p>Average Score</p>
+                <strong id="profAvgScore">—</strong>
+                <small class="metric-subtext">Overall performance</small>
+            </article>
+        </div>
+
+        <!-- Edit Profile Form -->
+        <div class="history-card" style="padding: 32px; max-width: 600px;">
+            <div class="history-heading" style="margin-bottom: 20px;">
+                <div>
+                    <h3>Edit Profile</h3>
+                    <p class="section-subheading">Update your full display name</p>
+                </div>
+            </div>
+
+            <form id="editProfileForm" class="auth-form" novalidate>
+                <div class="form-group">
+                    <label for="editName">Full Name</label>
+                    <input type="text" id="editName" required maxlength="60" placeholder="Your full name">
+                </div>
+                <div class="form-group">
+                    <label for="editEmail">Email Address (Read-only)</label>
+                    <input type="email" id="editEmail" readonly disabled style="background: #f1f5f9; cursor: not-allowed;">
+                </div>
+                <button type="submit" id="saveProfileBtn" class="auth-submit-btn" style="align-self: flex-start; padding: 12px 28px;">
+                    Save Profile Changes
+                </button>
+            </form>
+        </div>
+
+        <!-- Logout Action Area -->
+        <div style="margin-top: 36px; padding-top: 24px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+                <strong style="color: #1e293b; font-size: 15px;">Session Security</strong>
+                <p style="color: #64748b; font-size: 13.5px;">Sign out from this device to end your authenticated session.</p>
+            </div>
+            <button type="button" class="logout-nav-btn" style="padding: 10px 22px; font-size: 14px;" onclick="speakmateLogout()">
+                Log Out of SpeakMate AI
+            </button>
+        </div>
+    </main>
+
+    <footer>
+        <p>© 2026 SpeakMate AI • Improve your English every day</p>
+    </footer>
+
+    <script>
+    (function() {
+        'use strict';
+        const TOKEN_KEY = 'speakmate_token_v2';
+        const token = localStorage.getItem(TOKEN_KEY);
+        const alertBox = document.getElementById('profileAlert');
+
+        function showAlert(msg, isError = true) {
+            alertBox.textContent = msg;
+            alertBox.className = 'auth-alert ' + (isError ? 'error' : 'success');
+            alertBox.hidden = false;
+        }
+
+        async function loadProfile() {
+            try {
+                const data = await window.SpeakMateAPI.getProfile();
+
+                if (!data.success) throw new Error(data.message || 'Could not load profile statistics.');
+                const p = data.profile;
+
+                document.getElementById('profileDisplayName').textContent = p.name || 'Learner';
+                document.getElementById('profileDisplayEmail').textContent = p.email || '';
+                document.getElementById('editName').value = p.name || '';
+                document.getElementById('editEmail').value = p.email || '';
+
+                if (p.name) {
+                    const initial = p.name.charAt(0).toUpperCase();
+                    document.getElementById('profileBigAvatar').textContent = initial;
+                }
+
+                if (p.memberSince) {
+                    const dt = new Date(p.memberSince).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+                    document.getElementById('profileMemberSince').textContent = `Member since ${dt}`;
+                }
+
+                document.getElementById('profTotalTime').textContent = `${p.totalSpeakingMinutes || 0}m`;
+                document.getElementById('profCompletedSessions').textContent = p.completedSessions || 0;
+                document.getElementById('profCurrentStreak').textContent = `${p.currentStreak || 0} days`;
+                document.getElementById('profLongestStreak').textContent = `${p.longestStreak || 0} days`;
+                document.getElementById('profAvgScore').textContent = p.averageOverallScore != null ? `${p.averageOverallScore}/100` : '—';
+
+            } catch (err) {
+                showAlert(err.message);
+            }
+        }
+
+        document.getElementById('editProfileForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const name = document.getElementById('editName').value.trim();
+            if (!name || name.length < 2) {
+                showAlert('Name must be at least 2 characters.');
+                return;
+            }
+
+            const btn = document.getElementById('saveProfileBtn');
+            btn.disabled = true;
+            btn.textContent = 'Saving…';
+
+            try {
+                const data = await window.SpeakMateAPI.updateProfile({ name });
+                if (!data.success) throw new Error(data.message || 'Could not update profile');
+
+                document.getElementById('profileDisplayName').textContent = data.user.name;
+                const initial = data.user.name.charAt(0).toUpperCase();
+                document.getElementById('profileBigAvatar').textContent = initial;
+                const navAvatar = document.getElementById('navUserAvatar');
+                if (navAvatar) navAvatar.textContent = initial;
+                const navName = document.getElementById('navUserName');
+                if (navName) navName.textContent = data.user.name.split(' ')[0];
+
+                showAlert('Profile updated successfully!', false);
+            } catch (err) {
+                showAlert(err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Save Profile Changes';
+            }
+        });
+
+        loadProfile();
+    })();
+    </script>
+</body>
+</html>

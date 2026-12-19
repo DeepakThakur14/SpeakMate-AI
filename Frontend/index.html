@@ -1,141 +1,373 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SpeakMate AI</title>
+    <title>SpeakMate AI – Speak English. Become Confident.</title>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="auth.css">
+    <script src="/config.js?v=20261218"></script>
+    <script src="/js/api.js?v=20261218"></script>
 </head>
-<body>
 
+<body class="landing-page-body">
+
+    <!-- Navigation Header -->
     <header class="navbar">
-        <div class="logo">SpeakMate <span>AI</span></div>
+        <a href="/" class="logo">SpeakMate <span>AI</span></a>
 
         <nav>
-            <a href="#home">Home</a>
-            <a href="#practice">Practice</a>
-            <a href="#progress">Progress</a>
+            <a href="#features">Features</a>
+            <a href="#how-it-works">How It Works</a>
+            <a href="#benefits">Benefits</a>
+            <a href="#ai-coach">AI Coach</a>
+            <a href="#analytics">Daily Analytics</a>
         </nav>
 
-        <button class="profile-btn" id="profileButton" type="button">Profile</button>
+        <!-- Unauthenticated actions by default; replaced if user is logged in -->
+        <div class="account-actions" id="navAccountActions">
+            <a href="/login.html" class="cta-login-btn" id="navLoginBtn">Log In</a>
+            <a href="/signup.html" class="cta-signup-btn" id="navSignupBtn">Create Free Account</a>
+        </div>
     </header>
 
-    <main class="main-container" id="home">
+    <main class="main-container" style="padding-top: 20px;">
 
-        <section class="hero">
-            <p class="tagline">YOUR PERSONAL ENGLISH COACH</p>
-            <h1>Speak English.<br><span>Become Confident.</span></h1>
-            <p class="description">
-                Talk with your AI coach for 5 minutes every day
-                and improve your English communication skills.
+        <!-- 1. Hero Section -->
+        <section class="landing-hero">
+            <div class="hero-pill">
+                <span>✨</span> Speak English Every Day
+            </div>
+            <h1 class="landing-title">
+                Speak English.<br>
+                <span>Become Confident.</span>
+            </h1>
+            <p class="landing-subtitle">
+                The AI speaking partner that listens, adapts, and helps you speak fluent English naturally.
+                Practice real spoken conversations anytime with real-time feedback and daily progress tracking.
             </p>
-        </section>
 
-        <section class="practice-card" id="practice">
-
-            <div class="card-top">
-                <div>
-                    <p class="session-label">TODAY'S PRACTICE</p>
-                    <h2>Let's have a conversation</h2>
-                </div>
-
-                <div class="timer">
-                    <span>05:00</span>
-                </div>
+            <div class="hero-cta-group" id="heroCtaContainer">
+                <a href="/signup.html" class="hero-btn-primary" id="heroGetStartedBtn">
+                    <span>Get Started Free</span>
+                    <span>→</span>
+                </a>
+                <a href="/login.html" class="hero-btn-secondary" id="heroLoginBtn">
+                    Log In to Practice
+                </a>
             </div>
 
-            <div class="ai-area">
+            <div class="hero-badges-row">
+                <div class="hero-badge-item">
+                    <span>🛡️</span> Zero Pressure Practice
+                </div>
+                <div class="hero-badge-item">
+                    <span>⚡</span> Unlimited Conversation Duration
+                </div>
+                <div class="hero-badge-item">
+                    <span>📊</span> Real MongoDB Analytics
+                </div>
+            </div>
+        </section>
 
-                <div class="ai-avatar">
-                    <div class="avatar-face">
-                        <span></span>
-                        <span></span>
+        <!-- 2. Features Overview -->
+        <section class="landing-section" id="features">
+            <div class="section-head">
+                <p class="tagline">DESIGNED FOR FLUENCY</p>
+                <h2>Everything You Need to Master Spoken English</h2>
+                <p>SpeakMate AI combines state-of-the-art voice AI with comprehensive daily analytics so you improve
+                    every day.</p>
+            </div>
+
+            <div class="features-grid-landing">
+                <div class="feature-box">
+                    <div class="feature-icon-wrapper">🎙️</div>
+                    <h3>Unlimited Real-Time Conversation</h3>
+                    <p>Practice for 2 minutes or 60 minutes without forced countdowns. End your session whenever you
+                        want, and your actual practice time is saved automatically.</p>
+                </div>
+
+                <div class="feature-box">
+                    <div class="feature-icon-wrapper">🤖</div>
+                    <h3>Natural AI English Coach</h3>
+                    <p>Our AI coach listens attentively, detects the end of your utterances with intelligent silence
+                        detection, and responds with human-like spoken English.</p>
+                </div>
+
+                <div class="feature-box">
+                    <div class="feature-icon-wrapper">📈</div>
+                    <h3>Real Database Analytics</h3>
+                    <p>100% authentic performance graphs. Grammar, vocabulary, fluency, and communication scores are
+                        calculated directly from your actual recorded sessions.</p>
+                </div>
+
+                <div class="feature-box">
+                    <div class="feature-icon-wrapper">🗓️</div>
+                    <h3>Daily Activity Heatmap & Streaks</h3>
+                    <p>Stay motivated with a GitHub-style practice calendar and continuous learning streak counter.
+                        Every minute of daily practice counts toward your record.</p>
+                </div>
+
+                <div class="feature-box">
+                    <div class="feature-icon-wrapper">📚</div>
+                    <h3>Personal Vocabulary Builder</h3>
+                    <p>New vocabulary terms identified during your speaking sessions are automatically organized into
+                        your searchable personal word bank with contextual meanings.</p>
+                </div>
+
+                <div class="feature-box">
+                    <div class="feature-icon-wrapper">🎯</div>
+                    <h3>Daily Learning Reports</h3>
+                    <p>Receive concrete qualitative feedback after every session: identified grammar mistakes, areas for
+                        improvement, and a customized topic for tomorrow.</p>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- Why SpeakMate / Trust -->
+        <section class="landing-section alt-bg" id="why">
+            <div class="section-head">
+                <p class="tagline">WHY SPEAKMATE</p>
+                <h2>Built for Real Speaking Improvement</h2>
+                <p>Not a static demo. Your conversations, scores, and progress are saved to your account.</p>
+            </div>
+            <div class="features-grid-landing">
+                <div class="feature-card-land">
+                    <div class="icon-box-land" style="background: #e0e7ff; color: #635bff;"><i class="fas fa-microphone-alt"></i></div>
+                    <h3>Real Voice Practice</h3>
+                    <p>Speak with the mic, get AI replies, and hear responses with voice output. Audio is used for transcription and pronunciation signals.</p>
+                </div>
+                <div class="feature-card-land">
+                    <div class="icon-box-land" style="background: #dcfce7; color: #10b981;"><i class="fas fa-shield-alt"></i></div>
+                    <h3>Private & Secure</h3>
+                    <p>Passwords are hashed, APIs are protected with JWT auth, and your practice history stays in your own account.</p>
+                </div>
+                <div class="feature-card-land">
+                    <div class="icon-box-land" style="background: #fef3c7; color: #d97706;"><i class="fas fa-chart-line"></i></div>
+                    <h3>Real Progress Tracking</h3>
+                    <p>Charts and reports are generated from your actual saved sessions in MongoDB — no hardcoded sample scores.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Testimonials -->
+        <section class="landing-section" id="testimonials">
+            <div class="section-head">
+                <p class="tagline">LEARNER STORIES</p>
+                <h2>What Learners Use SpeakMate For</h2>
+                <p>Practical speaking practice for interviews, college, travel, and everyday confidence.</p>
+            </div>
+            <div class="testimonials-grid">
+                <div class="testimonial-card">
+                    <p class="testimonial-quote">"I practice interview answers for 10 minutes every day. The corrections help me notice my grammar mistakes right away."</p>
+                    <div class="testimonial-meta"><strong>Interview Practice</strong><span>Job seekers</span></div>
+                </div>
+                <div class="testimonial-card">
+                    <p class="testimonial-quote">"The daily conversation mode feels natural. I can speak freely and then see my fluency and vocabulary progress on the dashboard."</p>
+                    <div class="testimonial-meta"><strong>Daily English</strong><span>Everyday learners</span></div>
+                </div>
+                <div class="testimonial-card">
+                    <p class="testimonial-quote">"I like that my sessions are saved. I can compare this week with last week and see real improvement."</p>
+                    <div class="testimonial-meta"><strong>Progress Tracking</strong><span>Consistent practice</span></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FAQ -->
+        <section class="landing-section alt-bg" id="faq">
+            <div class="section-head">
+                <p class="tagline">FAQ</p>
+                <h2>Frequently Asked Questions</h2>
+            </div>
+            <div class="faq-list">
+                <details class="faq-item"><summary>Do I need to install anything?</summary><p>No. Open the app in a modern browser (Chrome/Edge recommended for microphone support), create an account, and start practicing.</p></details>
+                <details class="faq-item"><summary>Is my voice data stored?</summary><p>Audio is sent to the server for transcription/pronunciation analysis when you use voice features. Session transcripts, scores, and feedback are saved to your account so you can track progress. You can delete your saved sessions from the profile page.</p></details>
+                <details class="faq-item"><summary>How is pronunciation scored?</summary><p>Pronunciation is based on audio transcription confidence signals from the speech-to-text result (an audio-based signal), not by guessing from text alone. If audio confidence is unavailable, the app shows pronunciation as not measured.</p></details>
+                <details class="faq-item"><summary>What do I need to run it locally?</summary><p>Node.js, a MongoDB connection, and an OpenAI API key for real AI conversation, transcription, and TTS. See the README for setup.</p></details>
+            </div>
+        </section>
+        <!-- 3. How It Works Section -->
+        <section class="landing-section" id="how-it-works">
+            <div class="section-head">
+                <p class="tagline">SIMPLE 3-STEP JOURNEY</p>
+                <h2>How SpeakMate AI Works</h2>
+                <p>Start practicing English in under 60 seconds with our streamlined workflow.</p>
+            </div>
+
+            <div class="how-steps-grid">
+                <div class="step-card">
+                    <div class="step-number">1</div>
+                    <h3>Create Your Free Account</h3>
+                    <p>Sign up securely with your email. Your practice data, streak, and vocabulary history are
+                        protected and private to you.</p>
+                </div>
+
+                <div class="step-card">
+                    <div class="step-number">2</div>
+                    <h3>Speak with Your AI Coach</h3>
+                    <p>Open your practice dashboard, click Start Practice, and speak naturally into your microphone on
+                        any topic you choose.</p>
+                </div>
+
+                <div class="step-card">
+                    <div class="step-number">3</div>
+                    <h3>Review Daily Progress & Improve</h3>
+                    <p>Receive instant evaluations, track your grammar and fluency curves over time, and master new
+                        vocabulary words effortlessly.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. Benefits of Daily English Practice -->
+        <section class="landing-section" id="benefits">
+            <div class="section-head">
+                <p class="tagline">TRANSFORM YOUR COMMUNICATION</p>
+                <h2>Why Daily Spoken Practice Matters</h2>
+                <p>Reading and listening alone will not make you fluent. True conversational fluency requires active
+                    speaking habits.</p>
+            </div>
+
+            <div class="features-grid-landing">
+                <div class="feature-box">
+                    <div class="feature-icon-wrapper">💡</div>
+                    <h3>Eliminate Hesitation & Anxiety</h3>
+                    <p>Build speaking muscle memory in a judgment-free environment. Overcome fear of making mistakes
+                        before public or professional conversations.</p>
+                </div>
+
+                <div class="feature-box">
+                    <div class="feature-icon-wrapper">🗣️</div>
+                    <h3>Achieve Spontaneous Fluency</h3>
+                    <p>Daily practice trains your brain to formulate English sentences instinctively without translating
+                        from your native language first.</p>
+                </div>
+
+                <div class="feature-box">
+                    <div class="feature-icon-wrapper">🚀</div>
+                    <h3>Accelerate Career Opportunities</h3>
+                    <p>Confidently ace job interviews, lead client meetings, and present ideas effectively with polished
+                        communication skills.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. AI Speaking Coach Introduction -->
+        <section class="landing-section" id="ai-coach">
+            <div class="history-card" style="padding: 44px 36px; background: #ffffff;">
+                <div
+                    style="display: flex; flex-direction: column; gap: 16px; max-width: 780px; margin: 0 auto; text-align: center;">
+                    <span class="auth-tag" style="margin: 0 auto;">YOUR CONVERSATIONAL COMPANION</span>
+                    <h2 style="font-size: 32px; font-weight: 800; color: #0f172a;">Meet Your Personal AI Speaking Coach
+                    </h2>
+                    <p style="font-size: 16px; color: #475569; line-height: 1.6;">
+                        Unlike traditional language apps that quiz you on flashcards, SpeakMate AI engages in real
+                        two-way spoken conversations.
+                        Whether you want to discuss your career, practice for an IELTS speaking test, or chat about
+                        everyday life, your AI coach adapts to your level and provides constructive suggestions in real
+                        time.
+                    </p>
+                    <div style="margin-top: 14px;">
+                        <a href="/signup.html" class="hero-btn-primary" style="display: inline-flex;">Try Speaking with
+                            AI Now →</a>
                     </div>
                 </div>
-
-                <p class="ai-status">AI COACH</p>
-
-                <h3>Tell me about yourself.</h3>
-
-                <p class="ai-message">
-                    Take your time. Speak naturally and confidently.
-                </p>
-
-            </div>
-
-            <div class="mic-area">
-                <button class="mic-button" id="micButton" type="button" aria-label="Start speaking" disabled>
-                    <span>🎙️</span>
-                </button>
-                <p id="micText">Start a practice session first</p>
-                <button class="start-button" id="startButton" type="button">Start 5-Minute Practice</button>
-            </div>
-            <div id="statusMessage" class="status-message" role="status" aria-live="polite">Ready when you are. Start a practice session to begin.</div>
-            <div id="conversation" class="conversation" aria-live="polite" aria-label="Conversation"></div>
-            <div class="text-entry">
-                <textarea id="textInput" rows="2" placeholder="Or type your answer here…" aria-label="Type your answer" disabled></textarea>
-                <button id="sendButton" type="button" disabled>Send</button>
-            </div>
-
-        </section>
-
-        <section class="progress-section" id="progress">
-            <div class="section-heading">
-                <p class="tagline">YOUR LEARNING JOURNEY</p>
-                <h2>Your Progress</h2>
-                <p>See how consistently you are practising and how much you have spoken.</p>
-            </div>
-            <div class="progress-grid">
-                <article class="progress-card"><span>📅</span><p>Total Sessions</p><strong id="totalSessions">0</strong></article>
-                <article class="progress-card"><span>⏱️</span><p>Practice Minutes</p><strong id="totalMinutes">0</strong></article>
-                <article class="progress-card"><span>💬</span><p>Your Responses</p><strong id="totalResponses">0</strong></article>
-                <article class="progress-card"><span>🔥</span><p>Practice Days</p><strong id="practiceDays">0</strong></article>
-            </div>
-            <div class="history-card">
-                <div class="history-heading"><h3>Recent Practice History</h3><button id="clearProgressButton" type="button">Clear history</button></div>
-                <div id="progressHistory" class="progress-history"><p class="empty-history">Your completed sessions will appear here.</p></div>
             </div>
         </section>
 
-        <section class="features">
-
-            <div class="feature-card">
-                <div class="feature-icon">🎙️</div>
-                <h3>Speak</h3>
-                <p>Practice real conversations using your microphone.</p>
+        <!-- 6. Daily Progress Tracking Introduction -->
+        <section class="landing-section" id="analytics">
+            <div class="section-head">
+                <p class="tagline">DATA-DRIVEN LEARNING</p>
+                <h2>Real Analytics. Real Improvement.</h2>
+                <p>Never rely on subjective guessing. Inspect clear, measurable metrics calculated from your practice
+                    sessions.</p>
             </div>
 
-            <div class="feature-card">
-                <div class="feature-icon">🤖</div>
-                <h3>AI Coach</h3>
-                <p>Get natural responses and personalized guidance.</p>
+            <div class="progress-grid" style="margin-bottom: 24px;">
+                <article class="progress-card">
+                    <span class="card-icon">🔥</span>
+                    <p>Continuous Streaks</p>
+                    <strong>Build Habits</strong>
+                    <small class="metric-subtext">Track consecutive active days</small>
+                </article>
+                <article class="progress-card">
+                    <span class="card-icon">📊</span>
+                    <p>Grammar & Vocab</p>
+                    <strong>0–100 Scores</strong>
+                    <small class="metric-subtext">Detailed skill evaluations</small>
+                </article>
+                <article class="progress-card">
+                    <span class="card-icon">⏱️</span>
+                    <p>Speaking Minutes</p>
+                    <strong>Actual Duration</strong>
+                    <small class="metric-subtext">Every second recorded</small>
+                </article>
+                <article class="progress-card">
+                    <span class="card-icon">🎯</span>
+                    <p>Daily Reports</p>
+                    <strong>Next Day Topic</strong>
+                    <small class="metric-subtext">Personalized curriculum</small>
+                </article>
             </div>
+        </section>
 
-            <div class="feature-card">
-                <div class="feature-icon">📊</div>
-                <h3>Track Progress</h3>
-                <p>Compare your English with yesterday's performance.</p>
-            </div>
-
+        <!-- 7. Call To Action Banner -->
+        <section class="cta-banner-landing">
+            <h2>Start Speaking English Confidently Today</h2>
+            <p>Join thousands of learners practicing spoken English daily with SpeakMate AI. Free to start, no credit
+                card required.</p>
+            <a href="/signup.html" class="banner-btn-white">Create Your Free Account →</a>
         </section>
 
     </main>
 
-    <div class="modal-backdrop" id="profileModal" hidden>
-        <section class="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
-            <button class="modal-close" id="closeProfileButton" aria-label="Close profile" type="button">×</button>
-            <p class="tagline">YOUR ACCOUNT</p><h2 id="profileTitle">Your Profile</h2>
-            <label for="profileName">Name</label><input id="profileName" type="text" maxlength="60" placeholder="Enter your name">
-            <label for="profileEmail">Email</label><input id="profileEmail" type="email" maxlength="120" placeholder="Enter your email">
-            <button id="saveProfileButton" class="save-profile" type="button">Save Profile</button>
-            <p id="profileStatus" class="profile-status" role="status"></p>
-        </section>
-    </div>
-
-    <footer>
-        <p>© 2026 SpeakMate AI • Improve your English every day</p>
+    <footer
+        style="background: white; border-top: 1px solid #e7eaf0; padding: 36px 7%; text-align: center; color: #64748b; font-size: 14px;">
+        <p style="margin-bottom: 8px;">© 2026 SpeakMate AI • Speak English. Become Confident.</p>
+        <p style="font-size: 13px; color: #94a3b8;">Protected by authentication. All practice sessions are private and
+            securely stored.</p>
     </footer>
 
-    <script src="script.js"></script>
+    <!-- Landing page authentication helper: adapts header if user is already logged in -->
+    <script>
+        (function () {
+            'use strict';
+            const TOKEN_KEY = 'speakmate_token_v2';
+            const token = window.SpeakMateAPI ? window.SpeakMateAPI.getToken() : localStorage.getItem(TOKEN_KEY);
+            if (!token || !window.SpeakMateAPI) return;
+
+            window.SpeakMateAPI.getMe()
+                .then(data => {
+                    if (data.success && data.user) {
+                        const navActions = document.getElementById('navAccountActions');
+                        if (navActions) {
+                            const firstName = data.user.name ? data.user.name.split(' ')[0] : 'Learner';
+                            navActions.innerHTML = `
+                        <span class="user-greeting">Hi, ${firstName}</span>
+                        <a href="/dashboard.html" class="cta-signup-btn">Go to Dashboard →</a>
+                    `;
+                        }
+
+                        const heroContainer = document.getElementById('heroCtaContainer');
+                        if (heroContainer) {
+                            heroContainer.innerHTML = `
+                        <a href="/dashboard.html" class="hero-btn-primary">
+                            <span>Open Speaking Dashboard</span>
+                            <span>→</span>
+                        </a>
+                    `;
+                        }
+                    }
+                })
+                .catch(err => {
+                    if (err && err.status === 401 && window.SpeakMateAPI) {
+                        window.SpeakMateAPI.clearToken();
+                    }
+                });
+        })();
+    </script>
 </body>
+
 </html>

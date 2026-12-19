@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Free Account – SpeakMate AI</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="auth.css">
+    <script src="/config.js?v=20261218"></script>
+    <script src="/js/api.js?v=20261218"></script>
+</head>
+<body class="auth-page">
+
+    <header class="navbar">
+        <a href="/" class="logo">SpeakMate <span>AI</span></a>
+        <nav>
+            <a href="/">Home</a>
+            <a href="/#features">Features</a>
+            <a href="/#how-it-works">How It Works</a>
+        </nav>
+        <div class="account-actions">
+            <a href="/login.html" class="cta-login-btn">Log In</a>
+        </div>
+    </header>
+
+    <main class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <span class="auth-tag">START PRACTICING TODAY</span>
+                <h1>Create Free Account</h1>
+                <p>Join SpeakMate AI to speak English with confidence and track your daily improvement.</p>
+            </div>
+
+            <div id="authAlert" class="auth-alert" hidden></div>
+
+            <form id="signupForm" class="auth-form" novalidate>
+                <div class="form-group">
+                    <label for="signupName">Full Name</label>
+                    <input type="text" id="signupName" required maxlength="60" placeholder="Alex Johnson" autocomplete="name">
+                </div>
+
+                <div class="form-group">
+                    <label for="signupEmail">Email Address</label>
+                    <input type="email" id="signupEmail" required placeholder="you@example.com" autocomplete="email">
+                </div>
+
+                <div class="form-group">
+                    <label for="signupPassword">Password</label>
+                    <input type="password" id="signupPassword" required minlength="8" placeholder="At least 8 characters" autocomplete="new-password">
+                    <span class="input-hint">Must be at least 8 characters long</span>
+                </div>
+
+                <div class="form-group">
+                    <label for="signupConfirmPassword">Confirm Password</label>
+                    <input type="password" id="signupConfirmPassword" required minlength="8" placeholder="Re-enter your password" autocomplete="new-password">
+                </div>
+
+                <div class="form-row-check">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="termsCheck" checked required>
+                        <span>I agree to practice daily and improve my English</span>
+                    </label>
+                </div>
+
+                <button type="submit" id="signupSubmitBtn" class="auth-submit-btn">
+                    <span>Create Your Account</span>
+                </button>
+            </form>
+
+            <div class="auth-footer">
+                <p>Already have an account? <a href="/login.html" class="highlight-link">Log in here</a></p>
+                <p class="secondary-link"><a href="/">← Back to Home</a></p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+    (function() {
+        'use strict';
+        const TOKEN_KEY = 'speakmate_token_v2';
+        const params = new URLSearchParams(window.location.search);
+        const redirectUrl = params.get('redirect') || '/dashboard.html';
+
+        // If user already holds a valid token, redirect directly
+        const existingToken = window.SpeakMateAPI ? window.SpeakMateAPI.getToken() : localStorage.getItem(TOKEN_KEY);
+        if (existingToken && window.SpeakMateAPI) {
+            window.SpeakMateAPI.getMe()
+                .then(d => {
+                    if (d.success) window.location.replace(redirectUrl);
+                })
+                .catch(() => {});
+        }
+
+        const alertBox = document.getElementById('authAlert');
+        function showAlert(msg, isError = true) {
+            alertBox.textContent = msg;
+            alertBox.className = 'auth-alert ' + (isError ? 'error' : 'success');
+            alertBox.hidden = false;
+        }
+
+        const form = document.getElementById('signupForm');
+        form.addEventListener('submit', async e => {
+            e.preventDefault();
+
+            const name = document.getElementById('signupName').value.trim();
+            const email = document.getElementById('signupEmail').value.trim().toLowerCase();
+            const password = document.getElementById('signupPassword').value;
+            const confirmPassword = document.getElementById('signupConfirmPassword').value;
+            const btn = document.getElementById('signupSubmitBtn');
+
+            // Client-side validations
+            if (!name) {
+                showAlert('Please enter your full name.');
+                return;
+            }
+            if (name.length < 2) {
+                showAlert('Full name must be at least 2 characters.');
+                return;
+            }
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!email || !emailRegex.test(email)) {
+                showAlert('Please enter a valid email address.');
+                return;
+            }
+            if (!password || password.length < 8) {
+                showAlert('Password must be at least 8 characters long.');
+                return;
+            }
+            if (password !== confirmPassword) {
+                showAlert('Passwords do not match. Please ensure both passwords match.');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = 'Creating account…';
+            alertBox.hidden = true;
+
+            try {
+                const data = await window.SpeakMateAPI.register({ name, email, password, confirmPassword });
+
+                if (!data.success) {
+                    throw new Error(data.message || 'Could not create account. Please try again.');
+                }
+
+                showAlert('Account created successfully! Redirecting to your dashboard…', false);
+                setTimeout(() => {
+                    window.location.replace(redirectUrl);
+                }, 400);
+
+            } catch (err) {
+                showAlert(err.message || 'Signup failed.');
+                btn.disabled = false;
+                btn.textContent = 'Create Your Account';
+            }
+        });
+    })();
+    </script>
+</body>
+</html>
