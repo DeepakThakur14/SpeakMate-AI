@@ -17,9 +17,17 @@ services:
         sync: false
       - key: AI_PROVIDER
         sync: false
+      - key: GROQ_API_KEY
+        sync: false
       - key: AI_API_KEY
         sync: false
       - key: AI_MODEL
         sync: false
       - key: AI_BASE_URL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
         sync: false

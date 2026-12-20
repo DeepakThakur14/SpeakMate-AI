@@ -5,6 +5,7 @@ const path = require('path');
 console.log('Running SpeakMate Full Test Suites...\n');
 
 const suites = [
+  'ai-provider-test.js',
   'acceptance-test.js',
   'unlimited-conversation-test.js',
   'auth-access-test.js',
@@ -23,5 +24,5 @@ for (const suite of suites) {
 }
 
 console.log('\n=================================================================');
-console.log('🎉 ALL 4 COMPREHENSIVE TEST SUITES PASSED WITH 100% SUCCESS!');
+console.log(`🎉 ALL ${suites.length} COMPREHENSIVE TEST SUITES PASSED WITH 100% SUCCESS!`);
 console.log('=================================================================');

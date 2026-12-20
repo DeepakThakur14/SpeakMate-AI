@@ -6,6 +6,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const recognition = SpeechRecognition ? new SpeechRecognition() : null;
   const browserSttSupported = !!recognition;
   const browserTtsSupported = ('speechSynthesis' in window) && typeof SpeechSynthesisUtterance !== 'undefined';
+  const isVoiceSecureContext = () => {
+    if (typeof window === 'undefined') return false;
+    if (window.isSecureContext) return true;
+    const h = String(window.location?.hostname || '').toLowerCase();
+    return h === 'localhost' || h === '127.0.0.1' || h === '::1';
+  };
 
   const TOKEN_KEY = 'speakmate_token_v2';
   const getToken = () => (window.SpeakMateAPI && typeof window.SpeakMateAPI.getToken === 'function' && window.SpeakMateAPI.getToken())
@@ -54,10 +60,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Real-time continuous speech detection state
   let accumulatedTranscript = '';
+  let lastInterimTranscript = '';
   let silenceTimer = null;
   const SILENCE_THRESHOLD_MS = 1600; // 1.6s natural pause allows thinking without premature cut-off
   let isSpeaking = false;
   let isAiSpeaking = false;
+  let recognitionStarting = false;
+  let recognitionActive = false;
+  let recognitionStopping = false;
+  let recognitionStopGuardTimer = null;
+  let recognitionEndWaiters = [];
+  let recognitionNetworkFailures = 0;
+  let restartRecognitionAfterEnd = false;
+  let voicePopulatingInput = false;
   let lastSentText = '';
   let lastSentAt = 0;
   let lastPendingMessage = '';
@@ -142,6 +157,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const showLiveTranscript = (text) => {
     const clean = String(text || '').trim();
     if (!clean) return;
+    const input = $('textInput');
+    if (input && (voicePopulatingInput || !input.value.trim())) {
+      input.value = clean;
+      voicePopulatingInput = true;
+    }
     setStatus(`Listening... "${clean.slice(0, 120)}${clean.length > 120 ? '...' : ''}"`, false);
   };
 
@@ -184,9 +204,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function updateVoiceProviderStatus(note = '') {
     const el = $('voiceProviderStatus');
-    const stt = activeSttProvider === 'browser' ? 'Browser STT'
+    const stt = !isVoiceSecureContext()
+      ? 'HTTPS required for mic'
+      : activeSttProvider === 'browser' ? 'Browser STT'
       : activeSttProvider === 'server' ? 'Server STT'
-      : (browserSttSupported ? 'Browser STT ready' : (serverSttAvailable ? 'Server STT ready' : 'Text mode (no STT)'));
+      : (browserSttSupported ? 'Browser STT ready' : (serverSttAvailable ? 'Server STT ready' : 'Text mode (STT unsupported)'));
     const tts = activeTtsProvider === 'browser' ? 'Browser TTS'
       : activeTtsProvider === 'server' ? 'Server TTS'
       : (browserTtsSupported ? 'Browser TTS ready' : (serverTtsAvailable ? 'Server TTS' : 'No TTS'));
@@ -198,9 +220,15 @@ document.addEventListener('DOMContentLoaded', () => {
     // Default to browser-first for reliability (works even when OpenAI quota exhausted)
     if (!['auto','browser','server'].includes(sttMode)) sttMode = 'auto';
     if (!['auto','browser','server'].includes(ttsMode)) ttsMode = 'auto';
-    if (sttMode === 'auto') activeSttProvider = browserSttSupported ? 'browser' : 'server';
-    else if (sttMode === 'browser') activeSttProvider = browserSttSupported ? 'browser' : 'none';
-    else activeSttProvider = 'server';
+    if (!isVoiceSecureContext()) {
+      activeSttProvider = 'none';
+    } else if (sttMode === 'auto') {
+      activeSttProvider = browserSttSupported ? 'browser' : (serverSttAvailable ? 'server' : 'none');
+    } else if (sttMode === 'browser') {
+      activeSttProvider = browserSttSupported ? 'browser' : 'none';
+    } else {
+      activeSttProvider = 'server';
+    }
     if (ttsMode === 'auto') activeTtsProvider = browserTtsSupported ? 'browser' : 'server';
     else if (ttsMode === 'browser') activeTtsProvider = browserTtsSupported ? 'browser' : 'none';
     else activeTtsProvider = 'server';
@@ -216,11 +244,78 @@ document.addEventListener('DOMContentLoaded', () => {
         if (data.ai.supportsServerStt === false) serverSttAvailable = false;
         if (data.ai.supportsServerTts === false) serverTtsAvailable = false;
         // In auto mode, keep browser-first for reliability
-        if (sttMode === 'auto') activeSttProvider = browserSttSupported ? 'browser' : (serverSttAvailable ? 'server' : 'none');
+        if (!isVoiceSecureContext()) activeSttProvider = 'none';
+        else if (sttMode === 'auto') activeSttProvider = browserSttSupported ? 'browser' : (serverSttAvailable ? 'server' : 'none');
         if (ttsMode === 'auto') activeTtsProvider = browserTtsSupported ? 'browser' : (serverTtsAvailable ? 'server' : 'none');
+        if (data.ai.configured === false) {
+          const warnMsg = data.ai.keyValidationWarning || `AI provider (${aiProviderName}) is not configured cleanly.`;
+          updateVoiceProviderStatus('AI setup required');
+          if (!active) setStatus(warnMsg, true);
+          return;
+        }
         updateVoiceProviderStatus();
       }
     } catch (_) { /* non-critical */ }
+  }
+
+  function resolveRecognitionEndWaiters() {
+    if (!recognitionEndWaiters.length) return;
+    const waiters = recognitionEndWaiters.splice(0, recognitionEndWaiters.length);
+    waiters.forEach(fn => { try { fn(); } catch (_) {} });
+  }
+
+  function waitForRecognitionEnd(timeoutMs = 450) {
+    if (!recognitionActive && !recognitionStarting && !listening) {
+      return Promise.resolve();
+    }
+    return new Promise(resolve => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(t);
+        resolve();
+      };
+      const t = setTimeout(finish, timeoutMs);
+      recognitionEndWaiters.push(finish);
+    });
+  }
+
+  function stopRecognitionSafely(mode = 'abort') {
+    clearTimeout(recognitionStopGuardTimer);
+    if (!recognition || (!listening && !recognitionActive && !recognitionStarting)) {
+      recognitionStopping = false;
+      resolveRecognitionEndWaiters();
+      return;
+    }
+    recognitionStopping = true;
+    restartRecognitionAfterEnd = false;
+    try {
+      if (mode === 'stop') recognition.stop();
+      else recognition.abort();
+    } catch (_) {
+      recognitionStopping = false;
+      recognitionStarting = false;
+      recognitionActive = false;
+      listening = false;
+      resolveRecognitionEndWaiters();
+      return;
+    }
+    recognitionStopGuardTimer = setTimeout(() => {
+      recognitionStopGuardTimer = null;
+      const shouldRestart = restartRecognitionAfterEnd;
+      recognitionStopping = false;
+      recognitionStarting = false;
+      recognitionActive = false;
+      listening = false;
+      isSpeaking = false;
+      restartRecognitionAfterEnd = false;
+      resolveRecognitionEndWaiters();
+      controls();
+      if (shouldRestart && active && !processing && !isAiSpeaking && !paused && !micBlocked) {
+        startListening();
+      }
+    }, 600);
   }
 
   function stopCurrentAudio() {
@@ -279,9 +374,7 @@ document.addEventListener('DOMContentLoaded', () => {
         started = true;
         clearTimeout(startWatchdog);
         isAiSpeaking = true;
-        if (recognition && listening) {
-          try { recognition.abort(); } catch (_) {}
-        }
+        stopRecognitionSafely('abort');
         controls();
         setStatus('SpeakMate AI is speaking (browser voice)...');
         finishWatchdog = setTimeout(() => finish(), Math.max(12000, text.length * 180));
@@ -335,7 +428,13 @@ document.addEventListener('DOMContentLoaded', () => {
       currentAudio = audio;
       activeTtsProvider = 'server';
       updateVoiceProviderStatus();
-      audio.onplay = async () => { isAiSpeaking = true; if (recognition && listening) { try { recognition.abort(); } catch (_) {} } try { await stopAudioCapture(); } catch(_){} controls(); setStatus('SpeakMate AI is speaking (server voice)...'); };
+      audio.onplay = async () => {
+        isAiSpeaking = true;
+        stopRecognitionSafely('abort');
+        try { await stopAudioCapture(); } catch(_){}
+        controls();
+        setStatus('SpeakMate AI is speaking (server voice)...');
+      };
       const cleanup = async () => { isAiSpeaking = false; if (currentAudio === audio) currentAudio = null; URL.revokeObjectURL(url); controls(); if (active && !processing && !paused) { try { await startAudioCapture(); } catch(_){} setStatus('Your turn - speak naturally, AI is listening...'); startListening(); } resolve(); };
       audio.onended = cleanup;
       audio.onerror = async () => { isAiSpeaking = false; if (currentAudio === audio) currentAudio = null; URL.revokeObjectURL(url); controls(); reject(new Error('Server audio playback failed')); };
@@ -345,7 +444,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function speak(text) {
     if (!active) return;
-    const canServer = !!token && serverTtsAvailable;
+    const canServer = !!getToken() && serverTtsAvailable;
     const canBrowser = browserTtsSupported;
     const preferBrowser = ttsMode === 'browser' || (ttsMode === 'auto' && canBrowser);
     const preferServer = ttsMode === 'server';
@@ -412,7 +511,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const stopBtn = $('stopButton');
     if (stopBtn){ stopBtn.disabled = !active; }
 
-    if ($('micButton')) $('micButton').disabled = !active || processing || paused || isAiSpeaking;
+    if ($('micButton')) $('micButton').disabled = !active || processing || paused;
     if ($('sendButton')) $('sendButton').disabled = !active || processing || paused;
     if ($('textInput')) $('textInput').disabled = !active || processing || paused;
     const modeSel = $('conversationMode'); if (modeSel) modeSel.disabled = active;
@@ -424,8 +523,11 @@ document.addEventListener('DOMContentLoaded', () => {
       else if (paused) micText.textContent = 'Session paused - click Resume to continue';
       else if (processing) micText.textContent = 'AI Coach thinking...';
       else if (isAiSpeaking) micText.textContent = 'AI Coach speaking...';
-      else if (isSpeaking) micText.textContent = 'Listening to your voice...';
-      else if (listening) micText.textContent = 'Listening... speak naturally';
+      else if (!isVoiceSecureContext()) micText.textContent = 'Voice requires HTTPS (type below)';
+      else if (micBlocked) micText.textContent = 'Microphone unavailable - allow mic & tap to retry';
+      else if (getSttProvider() === 'none') micText.textContent = 'Voice STT unsupported in this browser - type below';
+      else if (isSpeaking) micText.textContent = 'Listening to your voice... tap to send';
+      else if (listening) micText.textContent = 'Listening... speak naturally (tap mic to send)';
       else micText.textContent = 'Tap to Speak';
     }
 
@@ -1038,11 +1140,66 @@ document.addEventListener('DOMContentLoaded', () => {
   // PRACTICE SESSION EXECUTION & REAL-TIME EVALUATION
   // =========================================================================
 
+  function mapMicAccessError(err) {
+    const name = String(err?.name || err?.code || '');
+    if (name === 'insecure-context') {
+      return 'Voice recording requires an HTTPS URL (or localhost). You can continue typing below.';
+    }
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+      return 'Microphone permission denied. Allow mic access in your browser address bar, then tap the microphone button.';
+    }
+    if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      return 'No microphone detected. Connect a microphone and tap the mic button, or type your message below.';
+    }
+    if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
+      return 'Microphone is in use by another app or tab. Close other audio apps and try again.';
+    }
+    return err?.message || 'Microphone access unavailable. You can type your message below.';
+  }
+
+  async function requestMicPermission(keepStream = false) {
+    if (!isVoiceSecureContext()) {
+      micBlocked = true;
+      const err = new Error('Voice recording requires HTTPS (or localhost).');
+      err.code = 'insecure-context';
+      throw err;
+    }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      if (browserSttSupported && !keepStream) {
+        micBlocked = false;
+        return null;
+      }
+      const err = new Error('Microphone access is not supported in this browser. Use Chrome or Edge, or type below.');
+      err.code = 'unsupported';
+      throw err;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
+      micBlocked = false;
+      if (keepStream) {
+        mediaStream = stream;
+        return stream;
+      }
+      // Release hardware stream immediately so browser SpeechRecognition has exclusive unblocked mic access
+      stream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+      return null;
+    } catch (err) {
+      micBlocked = true;
+      const mapped = new Error(mapMicAccessError(err));
+      mapped.name = err?.name || mapped.name;
+      throw mapped;
+    }
+  }
+
   async function ensureMicStream() {
     if (mediaStream && mediaStream.active) return mediaStream;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Microphone access is not supported in this browser.');
-    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    return mediaStream;
+    return await requestMicPermission(true);
   }
 
   async function startAudioCapture() {
@@ -1142,6 +1299,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function getSttProvider() {
+    if (!isVoiceSecureContext()) return 'none';
     if (sttMode === 'browser') return browserSttSupported ? 'browser' : 'none';
     if (sttMode === 'server') return serverSttAvailable ? 'server' : (browserSttSupported ? 'browser' : 'none');
     // auto: prefer browser for reliability/quota-free operation
@@ -1451,15 +1609,27 @@ document.addEventListener('DOMContentLoaded', () => {
     active = false; paused = false;
     clearInterval(timer); timer = null;
     clearTimeout(silenceTimer); silenceTimer = null;
+    clearTimeout(recognitionStopGuardTimer); recognitionStopGuardTimer = null;
+    restartRecognitionAfterEnd = false;
+    recognitionStarting = false;
+    recognitionActive = false;
+    recognitionStopping = false;
+    recognitionNetworkFailures = 0;
     if (recognition) { try { recognition.abort(); } catch (_) { } }
+    resolveRecognitionEndWaiters();
     listening = false; isSpeaking = false; isAiSpeaking = false; processing = false;
     stopCurrentAudio();
     try { await stopAudioCapture(); } catch (_) {}
     stopStreamTracks();
 
     // Flush any remaining captured voice text before finishing
-    const trailingSpeech = (accumulatedTranscript || '').trim();
+    const trailingSpeech = (accumulatedTranscript + ' ' + lastInterimTranscript).trim();
     accumulatedTranscript = '';
+    lastInterimTranscript = '';
+    if (voicePopulatingInput && $('textInput')) {
+      $('textInput').value = '';
+    }
+    voicePopulatingInput = false;
     if (trailingSpeech && trailingSpeech !== lastSentText) {
       transcript.push(trailingSpeech);
     }
@@ -1537,6 +1707,12 @@ document.addEventListener('DOMContentLoaded', () => {
     speakingSecondsAccum = 0;
     lastSpeechTick = 0;
     accumulatedTranscript = '';
+    lastInterimTranscript = '';
+    voicePopulatingInput = false;
+    recognitionStarting = false;
+    recognitionActive = false;
+    recognitionStopping = false;
+    restartRecognitionAfterEnd = false;
     lastSentText = '';
     lastSentAt = 0;
     lastPendingMessage = '';
@@ -1545,6 +1721,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderTimer(0);
     clearRetryBanner();
     if ($('speechLiveWave')) $('speechLiveWave').hidden = true;
+    if ($('textInput')) $('textInput').value = '';
     if ($('conversation')) $('conversation').replaceChildren();
     clearInterval(timer);
     clearTimeout(silenceTimer);
@@ -1555,6 +1732,23 @@ document.addEventListener('DOMContentLoaded', () => {
     detectVoiceSupport();
     refreshAiStatus(); // async, non-blocking
     controls();
+
+    // Proactively request browser microphone permission inside the Start Practice click gesture
+    let micPermissionNote = '';
+    const provider = getSttProvider();
+    if (!isVoiceSecureContext()) {
+      micBlocked = true;
+      micPermissionNote = 'Voice recording requires HTTPS (or localhost). You can type your answers below.';
+    } else if (provider === 'none') {
+      micPermissionNote = 'Speech recognition requires Chrome or Edge (unsupported in this browser). You can type your answers below.';
+    } else {
+      try {
+        await requestMicPermission(provider === 'server');
+      } catch (permErr) {
+        micPermissionNote = permErr.message;
+        controls();
+      }
+    }
     const modePrompts = {
       daily: 'How was your day today? Tell me what you did.',
       interview: 'Let us practice an interview. Can you introduce yourself professionally?',
@@ -1570,8 +1764,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const greeting = `Hello! Welcome to SpeakMate. ${modePrompts[selectedMode] || modePrompts.free}`;
     history.push({ role: 'assistant', content: greeting });
     addMessage('SpeakMate AI', greeting);
-    updateVoiceProviderStatus('session active');
-    setStatus(`Practice started (${modeLabel(selectedMode)}). Speak or type your message below.`);
+    if (micPermissionNote) {
+      addMessage('System', micPermissionNote);
+      updateVoiceProviderStatus('text mode');
+      setStatus(micPermissionNote, true);
+    } else {
+      updateVoiceProviderStatus('session active');
+      setStatus(`Practice started (${modeLabel(selectedMode)}). Speak or type your message below.`);
+    }
 
     // Speak greeting; speakWithBrowser / speak automatically activates listening cleanly once finished
     speak(greeting).catch(e => {
@@ -1595,7 +1795,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!paused) {
       paused = true; pausedAt = Date.now();
       clearTimeout(silenceTimer);
-      if (recognition && listening) { try { recognition.abort(); } catch (_) {} }
+      stopRecognitionSafely('abort');
       listening = false; isSpeaking = false;
       stopCurrentAudio();
       isAiSpeaking = false;
@@ -1620,7 +1820,15 @@ document.addEventListener('DOMContentLoaded', () => {
     lastSentAt = Date.now();
     lastPendingMessage = message;
     clearTimeout(silenceTimer);
+    silenceTimer = null;
     clearRetryBanner();
+    accumulatedTranscript = '';
+    lastInterimTranscript = '';
+    if (voicePopulatingInput && $('textInput')) {
+      $('textInput').value = '';
+    }
+    voicePopulatingInput = false;
+    restartRecognitionAfterEnd = false;
 
     // Stop active AI TTS and recognition so user turn processes cleanly
     stopCurrentAudio();
@@ -1630,7 +1838,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!blob && mediaRecorder && mediaRecorder.state !== 'inactive') {
       try { blob = await stopAudioCapture(); } catch (_) {}
     }
-    if (recognition && listening) { try { recognition.abort(); } catch (_) { } }
+    stopRecognitionSafely('abort');
     listening = false; isSpeaking = false; controls();
 
     if (!isRetry) {
@@ -1684,6 +1892,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const p = document.querySelector('.ai-message');
       if (p) p.textContent = 'Listen to the feedback, then continue speaking naturally.';
 
+      // Release turn processing lock before TTS playback so speak() can re-activate listening on finish
+      processing = false;
+      controls();
+
       try {
         await speak(replyText);
       } catch (ttsErr) {
@@ -1716,23 +1928,67 @@ document.addEventListener('DOMContentLoaded', () => {
     } finally {
       processing = false;
       controls();
+      if (active && !paused && !isAiSpeaking && !listening && !micBlocked && !recognitionActive && !recognitionStarting && isVoiceSecureContext() && getSttProvider() !== 'none') {
+        setTimeout(() => {
+          if (active && !processing && !paused && !isAiSpeaking && !listening && !micBlocked && !recognitionActive && !recognitionStarting) {
+            startListening();
+          }
+        }, 250);
+      }
     }
   }
   async function startListening() {
-    if (!active || paused || processing || listening || isAiSpeaking) return;
+    if (!active || paused || processing || isAiSpeaking) return;
+
+    if (!isVoiceSecureContext()) {
+      micBlocked = true;
+      updateVoiceProviderStatus('HTTPS required');
+      setStatus('Voice recording requires an HTTPS URL (or localhost). Please type your message below.', true);
+      controls();
+      return;
+    }
+
     const provider = getSttProvider();
-    activeSttProvider = provider === 'none' ? (browserSttSupported ? 'browser' : (serverSttAvailable ? 'server' : 'none')) : provider;
+    activeSttProvider = provider;
     updateVoiceProviderStatus();
 
     if (provider === 'browser' && recognition) {
+      if (recognitionStopping) {
+        restartRecognitionAfterEnd = true;
+        return;
+      }
+      if (recognitionStarting || recognitionActive || listening) {
+        restartRecognitionAfterEnd = false;
+        return;
+      }
+      if (micBlocked) {
+        try {
+          await requestMicPermission(false);
+        } catch (permErr) {
+          setStatus(permErr.message, true);
+          controls();
+          return;
+        }
+      }
       micBlocked = false;
+      recognitionStarting = true;
+      restartRecognitionAfterEnd = false;
       setStatus('Listening (browser speech recognition)... speak naturally.');
       try {
         recognition.start();
       } catch (err) {
-        // Already started or invalid state - safe to ignore unless fatal
-        if (err && err.name && err.name !== 'InvalidStateError') {
-          console.warn('recognition.start warning:', err.message);
+        recognitionStarting = false;
+        if (err && err.name === 'InvalidStateError') {
+          restartRecognitionAfterEnd = true;
+          setTimeout(() => {
+            if (restartRecognitionAfterEnd && active && !processing && !isAiSpeaking && !paused && !micBlocked && !recognitionActive && !listening) {
+              restartRecognitionAfterEnd = false;
+              startListening();
+            }
+          }, 300);
+        } else {
+          console.warn('recognition.start warning:', err?.message || err);
+          setStatus('Could not start speech recognition. Tap the microphone button to retry or type below.', true);
         }
       }
       return;
@@ -1740,31 +1996,63 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Server STT/manual recording mode (used when browser STT unsupported or explicitly selected)
     if (provider === 'server') {
-      if (!mediaRecorder || mediaRecorder.state === 'inactive') {
-        await startAudioCapture().catch(() => {});
+      if (listening) return;
+      try {
+        await requestMicPermission(true);
+      } catch (permErr) {
+        setStatus(permErr.message, true);
+        controls();
+        return;
+      }
+      const capOk = await startAudioCapture();
+      if (!capOk) {
+        setStatus('Audio recorder could not start in this browser. Please type your message below.', true);
+        controls();
+        return;
       }
       listening = true; controls();
       setStatus(serverSttAvailable
-        ? 'Browser speech recognition unavailable/disabled. Recording audio - tap mic to stop and transcribe.'
+        ? 'Recording audio — tap microphone to stop and send.'
         : 'Server transcription unavailable. Type your message, or use Chrome/Edge with speech recognition.', !serverSttAvailable);
       return;
     }
 
     listening = false; controls();
-    setStatus('Speech recognition is not supported in this browser. Please type your message.', true);
+    setStatus('Speech recognition is not supported in this browser (use Chrome or Edge). Please type your message below.', true);
   }
 
   // Manual stop: stop recording, use browser transcript if present; else try server STT
   async function stopListeningAndSend() {
     if (!active || paused || processing) return;
     clearTimeout(silenceTimer);
+    silenceTimer = null;
+    restartRecognitionAfterEnd = false;
+
+    const initialCaptured = (accumulatedTranscript + ' ' + lastInterimTranscript).trim();
+    const initialTyped = (voicePopulatingInput && $('textInput')) ? $('textInput').value.trim() : '';
+
     let blob = null;
     try { blob = await stopAudioCapture(); } catch (_) {}
-    if (recognition && listening) { try { recognition.stop(); } catch (_) { try{recognition.abort();}catch(__){} } }
+    const wasUsingRecognition = !!(recognition && (listening || recognitionActive || recognitionStarting));
+    if (wasUsingRecognition) {
+      const waitPromise = !initialCaptured ? waitForRecognitionEnd(450) : Promise.resolve();
+      stopRecognitionSafely('stop');
+      if (!initialCaptured) {
+        await waitPromise;
+      }
+    }
     listening = false; isSpeaking = false; controls();
 
-    const localText = (accumulatedTranscript || '').trim();
+    const capturedVoiceText = (accumulatedTranscript + ' ' + lastInterimTranscript).trim();
+    const typedVoiceText = (voicePopulatingInput && $('textInput')) ? $('textInput').value.trim() : '';
+    const localText = capturedVoiceText || initialCaptured || typedVoiceText || initialTyped;
+
     accumulatedTranscript = '';
+    lastInterimTranscript = '';
+    if (voicePopulatingInput && $('textInput')) {
+      $('textInput').value = '';
+    }
+    voicePopulatingInput = false;
     $('speechLiveWave')?.setAttribute('hidden', 'true');
 
     if (localText) {
@@ -1799,12 +2087,12 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } else if (blob && !localText) {
       if (browserSttSupported) {
-        setStatus('No speech text captured. Please speak again (browser speech recognition) or type your message.', true);
+        setStatus('No speech text captured. Tap the microphone to speak again or type below.', true);
       } else {
         setStatus('No speech transcript available. Please type your message.', true);
       }
     } else {
-      setStatus('No audio captured. Please try again.', true);
+      setStatus('Microphone paused. Tap the microphone button to speak again or type below.');
     }
   }
 
@@ -1815,6 +2103,12 @@ document.addEventListener('DOMContentLoaded', () => {
     recognition.maxAlternatives = 1;
 
     recognition.onstart = () => {
+      clearTimeout(recognitionStopGuardTimer);
+      recognitionStopGuardTimer = null;
+      recognitionStarting = false;
+      recognitionActive = true;
+      recognitionStopping = false;
+      recognitionNetworkFailures = 0;
       listening = true;
       controls();
       setStatus('Listening… speak naturally in English.');
@@ -1822,6 +2116,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     recognition.onresult = e => {
       if (!active || processing || isAiSpeaking || paused) return;
+      recognitionNetworkFailures = 0;
 
       let currentInterim = '';
       for (let i = e.resultIndex; i < e.results.length; ++i) {
@@ -1837,11 +2132,11 @@ document.addEventListener('DOMContentLoaded', () => {
           currentInterim += transcriptChunk;
         }
       }
+      lastInterimTranscript = currentInterim.trim();
 
-      const liveText = (accumulatedTranscript + ' ' + currentInterim).trim();
+      const liveText = (accumulatedTranscript + ' ' + lastInterimTranscript).trim();
       if (liveText) {
         isSpeaking = true;
-        // approximate speaking time accumulation
         const now = Date.now();
         if (lastSpeechTick) speakingSecondsAccum += Math.min(2, (now - lastSpeechTick) / 1000);
         lastSpeechTick = now;
@@ -1852,15 +2147,18 @@ document.addEventListener('DOMContentLoaded', () => {
         if (txt) txt.textContent = liveText;
         showLiveTranscript(liveText);
 
-        // Reset silence timer on any detected speech activity
         clearTimeout(silenceTimer);
         silenceTimer = setTimeout(() => {
           silenceTimer = null;
-          // Natural silence threshold reached -> user has finished their complete thought!
-          const completeMessage = (accumulatedTranscript + ' ' + currentInterim).trim();
+          const completeMessage = (accumulatedTranscript + ' ' + lastInterimTranscript).trim();
           const isDuplicateRapidFire = completeMessage === lastSentText && (Date.now() - lastSentAt) < 4000;
           if (completeMessage && !isDuplicateRapidFire) {
             accumulatedTranscript = '';
+            lastInterimTranscript = '';
+            if (voicePopulatingInput && $('textInput')) {
+              $('textInput').value = '';
+            }
+            voicePopulatingInput = false;
             isSpeaking = false;
             lastSpeechTick = 0;
             if (wave) wave.hidden = true;
@@ -1872,23 +2170,44 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     recognition.onerror = e => {
+      recognitionStarting = false;
       const code = e && e.error ? e.error : 'unknown';
       if (code === 'not-allowed' || code === 'service-not-allowed') {
         micBlocked = true;
-        setStatus('Microphone permission denied. Allow mic access in browser settings or type your message below.', true);
+        recognitionActive = false;
+        listening = false;
+        controls();
+        setStatus('Microphone permission denied. Allow mic access in browser settings, then tap the microphone button or type below.', true);
         if (!window.__micPermissionWarned) {
           window.__micPermissionWarned = true;
           addMessage('System', 'Microphone permission denied. You can still type messages; allow mic access to use voice input.');
         }
       } else if (code === 'audio-capture') {
         micBlocked = true;
+        recognitionActive = false;
+        listening = false;
+        controls();
         setStatus('No microphone detected. Please connect a microphone or type your message below.', true);
         if (!window.__micMissingWarned) {
           window.__micMissingWarned = true;
           addMessage('System', 'No microphone was detected. You can still type your messages below.');
         }
+      } else if (code === 'language-not-supported') {
+        micBlocked = true;
+        setStatus('Speech recognition language is not supported in this browser. Please type your message below.', true);
       } else if (code === 'network') {
-        setStatus('Speech recognition network error. You can continue typing your message below.', true);
+        recognitionNetworkFailures += 1;
+        if (recognitionNetworkFailures >= 2) {
+          micBlocked = true;
+          if (serverSttAvailable && sttMode === 'auto') {
+            sttMode = 'server';
+            setStatus('Browser speech recognition service unavailable here. Switching to manual audio recording — tap the mic to record, or type below.', true);
+          } else {
+            setStatus('Speech recognition network unavailable in this browser. Tap mic to retry or type your message below.', true);
+          }
+        } else {
+          setStatus('Speech recognition network hiccup. Retrying once or type your message below.', true);
+        }
       } else if (code === 'no-speech') {
         if (active && !processing && !isAiSpeaking) setStatus('No speech detected yet. Speak clearly into your microphone or type below.');
       } else if (code !== 'aborted') {
@@ -1898,22 +2217,38 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     recognition.onend = async () => {
+      clearTimeout(recognitionStopGuardTimer);
+      recognitionStopGuardTimer = null;
+      const wasManualStop = recognitionStopping;
+      recognitionStarting = false;
+      recognitionActive = false;
+      recognitionStopping = false;
       listening = false;
       isSpeaking = false;
+      resolveRecognitionEndWaiters();
       controls();
-      const pending = accumulatedTranscript.trim();
-      if (active && !processing && !isAiSpeaking && !paused && pending && !silenceTimer) {
+
+      const pending = (accumulatedTranscript + ' ' + lastInterimTranscript).trim();
+      if (active && !processing && !isAiSpeaking && !paused && pending && !silenceTimer && !wasManualStop) {
         accumulatedTranscript = '';
+        lastInterimTranscript = '';
+        if (voicePopulatingInput && $('textInput')) {
+          $('textInput').value = '';
+        }
+        voicePopulatingInput = false;
         if ($('speechLiveWave')) $('speechLiveWave').hidden = true;
         await sendToCoach(pending);
         return;
       }
-      if (active && !processing && !isAiSpeaking && !paused && !micBlocked) {
+
+      const shouldAutoRestart = !wasManualStop || restartRecognitionAfterEnd;
+      restartRecognitionAfterEnd = false;
+      if (active && !processing && !isAiSpeaking && !paused && !micBlocked && shouldAutoRestart) {
         setTimeout(() => {
-          if (active && !processing && !isAiSpeaking && !listening && !paused && !micBlocked) {
+          if (active && !processing && !isAiSpeaking && !listening && !recognitionActive && !recognitionStarting && !paused && !micBlocked) {
             startListening();
           }
-        }, 180);
+        }, 200);
       }
     };
   }
@@ -1934,20 +2269,46 @@ document.addEventListener('DOMContentLoaded', () => {
   $('stopButton')?.addEventListener('click', () => { if (active) endPractice(); });
 
   $('micButton')?.addEventListener('click', async () => {
-    if (!active || processing || isAiSpeaking || paused) return;
-    if (listening && !recognition) {
+    if (!active || processing || paused) return;
+    if (isAiSpeaking) {
+      stopCurrentAudio();
+      isAiSpeaking = false;
+      controls();
+    }
+    if (listening || recognitionActive || recognitionStarting) {
       await stopListeningAndSend();
       return;
     }
-    if (listening) {
-      try { recognition && recognition.stop(); } catch(_){}
+    try {
+      if (micBlocked) {
+        recognitionNetworkFailures = 0;
+        await requestMicPermission(getSttProvider() === 'server');
+      }
+    } catch (permErr) {
+      setStatus(permErr.message, true);
+      controls();
       return;
     }
-    startListening();
+    await startListening();
+  });
+
+  $('textInput')?.addEventListener('input', () => {
+    if (voicePopulatingInput) {
+      voicePopulatingInput = false;
+    }
+    if (silenceTimer) {
+      clearTimeout(silenceTimer);
+      silenceTimer = null;
+    }
   });
 
   $('sendButton')?.addEventListener('click', () => {
     const v = $('textInput').value.trim();
+    clearTimeout(silenceTimer);
+    silenceTimer = null;
+    accumulatedTranscript = '';
+    lastInterimTranscript = '';
+    voicePopulatingInput = false;
     if (v) { $('textInput').value = ''; sendToCoach(v); }
   });
 

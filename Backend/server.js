@@ -18,6 +18,8 @@ const createProgressRouter = require('./routes/progress');
 const { analyzeTranscript } = require('./services/analyzer');
 const {
   isProductionEnv,
+  scrubSensitiveStrings,
+  isAuthError,
   isQuotaError,
   isConfigOrAvailabilityError,
   getAiProviderConfig,
@@ -698,13 +700,17 @@ async function generateAiReply(history, message, mode) {
 }
 
 function sendChatErrorResponse(res, e, fallbackMessage) {
-  const msg = String(e?.message || fallbackMessage || 'Unable to process conversation message.');
-  const isQuota = isQuotaError(e) || /quota|rate limit|credits/i.test(msg);
-  const isConfig = isConfigOrAvailabilityError(e);
+  const rawMsg = scrubSensitiveStrings(String(e?.message || fallbackMessage || 'Unable to process conversation message.'));
+  const authErr = isAuthError(e) || /401|invalid api key|invalid_api_key|incorrect api key/i.test(rawMsg);
+  const isQuota = !authErr && (isQuotaError(e) || /quota|rate limit|credits/i.test(rawMsg));
+  const isConfig = authErr || isConfigOrAvailabilityError(e);
   const status = isQuota ? 429 : (isConfig ? 503 : 500);
+  const msg = authErr
+    ? `${rawMsg}. Check your Render backend API key environment variables (for example GROQ_API_KEY starting with gsk_ or an alternative configured provider like OPENAI_API_KEY / GEMINI_API_KEY).`
+    : rawMsg;
   return res.status(status).json({
     success: false,
-    code: isQuota ? 'rate_limit_or_quota' : (isConfig ? 'llm_unavailable' : 'chat_failed'),
+    code: authErr ? 'llm_auth_failed' : (isQuota ? 'rate_limit_or_quota' : (isConfig ? 'llm_unavailable' : 'chat_failed')),
     message: msg
   });
 }
@@ -719,6 +725,11 @@ app.get('/api/ai/status', auth, (_req, res) => {
       requested: cfg.requested,
       configured: cfg.isConfigured,
       model: cfg.resolvedModel || null,
+      availableProviders: cfg.availableProviders || [],
+      keyValidationWarning: cfg.keyValidationError ? scrubSensitiveStrings(cfg.keyValidationError) : null,
+      groqConfigured: cfg.hasGroq,
+      openrouterConfigured: cfg.hasOpenRouter,
+      geminiConfigured: cfg.hasGemini,
       openaiConfigured: cfg.rawHasOpenAI,
       openaiModel: cfg.openaiModel,
       ollamaConfigured: cfg.provider === 'ollama' && cfg.isConfigured,
@@ -1266,6 +1277,14 @@ async function start() {
     } catch (e) {
       console.error('MongoDB connection failed:', e.message);
     }
+  }
+
+  const aiCfg = getAiProviderConfig();
+  console.log(
+    `AI provider config: requested=${aiCfg.requested}, active=${aiCfg.provider}, configured=${aiCfg.isConfigured}, available=[${(aiCfg.availableProviders || []).join(',')}]`
+  );
+  if (aiCfg.keyValidationError) {
+    console.warn(`WARNING: AI API key validation issue (${scrubSensitiveStrings(aiCfg.keyValidationError)}).`);
   }
 
   app.listen(PORT, '0.0.0.0', () => {
