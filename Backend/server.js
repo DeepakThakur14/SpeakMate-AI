@@ -33,7 +33,9 @@ const {
 
 const app = express();
 app.set('trust proxy', 1);
-const PORT = Number(process.env.PORT) || 3000;
+const isProd = isProductionEnv();
+const PORT = process.env.PORT ? Number.parseInt(process.env.PORT, 10) : 3000;
+const HOST = '0.0.0.0';
 const frontendPath = path.join(__dirname, '..', 'Frontend');
 
 function parseAllowedOrigins() {
@@ -1251,33 +1253,57 @@ mongoose.connection.on('reconnected', () => {
   console.log('MongoDB reconnected successfully.');
 });
 
-async function start() {
-  const isProd = isProductionEnv();
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-    console.warn('WARNING: Set a strong JWT_SECRET (at least 32 characters).');
-  }
-  if (isProd && allowedOrigins.size === 0) {
-    console.warn('WARNING: CLIENT_ORIGIN is not set in production. Cross-origin frontend requests will be blocked by CORS.');
-  }
-
+async function connectDatabase() {
   const mongoUri = isProd
     ? String(process.env.MONGODB_URI || '').trim()
     : (process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/speakmate');
 
   if (!mongoUri) {
     console.error('MongoDB configuration error: MONGODB_URI is required in production (local MongoDB fallback is disabled).');
-  } else {
-    try {
-      await ensureLocalMongoIfAvailable(mongoUri);
-      await mongoose.connect(mongoUri, {
-        serverSelectionTimeoutMS: isProd ? 10000 : 5000,
-        maxPoolSize: 10
-      });
-      console.log('MongoDB connected successfully.');
-    } catch (e) {
-      console.error('MongoDB connection failed:', e.message);
-    }
+    return;
   }
+
+  try {
+    await ensureLocalMongoIfAvailable(mongoUri);
+    await mongoose.connect(mongoUri, {
+      serverSelectionTimeoutMS: isProd ? 10000 : 5000,
+      maxPoolSize: 10
+    });
+    console.log('MongoDB connected successfully.');
+  } catch (e) {
+    console.error('MongoDB connection failed:', e && e.message ? e.message : e);
+    console.error('The API server will continue running; database-dependent routes will return 503 until MongoDB is available.');
+  }
+}
+
+async function start() {
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+    console.warn('WARNING: Set a strong JWT_SECRET (at least 32 characters).');
+  }
+  if (isProd && allowedOrigins.size === 0) {
+    console.warn('WARNING: CLIENT_ORIGIN/ALLOWED_ORIGINS is not set in production. Cross-origin frontend requests may be blocked by CORS.');
+  }
+
+  if (!Number.isFinite(PORT) || PORT <= 0) {
+    console.error(`Invalid PORT environment value: "${process.env.PORT}".`);
+    process.exit(1);
+  }
+
+  // Start listening first so Render/health checks can reach the server even if DB init is slow/fails.
+  const server = app.listen(PORT, HOST, () => {
+    console.log(`SpeakMate AI backend listening on ${HOST}:${PORT} (${isProd ? 'production' : 'development'})`);
+    console.log(`Health check: http://localhost:${PORT}/health`);
+  });
+
+  server.on('error', (err) => {
+    console.error('Failed to start HTTP server:', err && err.message ? err.message : err);
+    process.exit(1);
+  });
+
+  // Connect to MongoDB in the background (non-blocking for server startup/health checks).
+  connectDatabase().catch((err) => {
+    console.error('Unexpected MongoDB startup error:', err && err.message ? err.message : err);
+  });
 
   const aiCfg = getAiProviderConfig();
   console.log(
@@ -1286,10 +1312,6 @@ async function start() {
   if (aiCfg.keyValidationError) {
     console.warn(`WARNING: AI API key validation issue (${scrubSensitiveStrings(aiCfg.keyValidationError)}).`);
   }
-
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SpeakMate AI backend listening on 0.0.0.0:${PORT} (${isProd ? 'production' : 'development'})`);
-  });
 }
 
 // Export models and app for testing
